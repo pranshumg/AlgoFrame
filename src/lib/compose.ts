@@ -1,0 +1,138 @@
+// Carousel: the code split across fixed-size slides, built from the same renderer.
+
+import {
+  drawBackground,
+  drawGlyphs,
+  drawMarks,
+  drawWindow,
+  layout,
+  placeGlyphs,
+  type Layout,
+  type RenderInput,
+} from "./render";
+
+const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+// ---------------------------------------------------------------- carousel
+
+export type Ratio = "square" | "portrait";
+export type Slide = { inp: RenderInput; L: Layout; from: number; to: number };
+export type Deck = { slides: Slide[]; W: number; H: number };
+
+const SLIDE_W = 540; // CSS px; exported at 2x = 1080
+const FOOT = 40; // room for the slide counter
+
+const sliceArr = <T,>(a: T[] | undefined, from: number, to: number) => (a ? a.slice(from, to) : undefined);
+
+/** Split the code into slides of a fixed size, breaking at blank lines where possible. */
+export function buildDeck(inp: RenderInput, ratio: Ratio): Deck {
+  const W = SLIDE_W;
+  const H = ratio === "square" ? 540 : 675;
+  const P = inp.s.background.kind === "none" ? 0 : Math.min(40, Math.max(20, inp.s.padding));
+  // Slides are read on phones: keep text at 13–15px and wrap long lines instead of shrinking
+  // everything to fit the longest one. Every slide uses the same size.
+  const fontSize = Math.max(13, Math.min(15, inp.s.fontSize));
+  const s = { ...inp.s, width: W, autoFit: false, fontSize, padding: P, watermark: "" };
+  const full = layout({ ...inp, s, notes: undefined, problem: undefined });
+  const chrome = full.H - full.rows.length * full.lineH; // padding, title bar, code margins
+  const perSlide = Math.max(4, Math.floor((H - FOOT - chrome) / full.lineH));
+
+  const rowsPerLine = new Map<number, number>();
+  full.rows.forEach((r) => rowsPerLine.set(r.line, (rowsPerLine.get(r.line) ?? 0) + 1));
+  const lineCount = inp.hl.lines.length || 1;
+  const blank = (i: number) => (inp.hl.lines[i] ?? []).every((t) => !t.content.trim());
+
+  const ranges: [number, number][] = [];
+  let start = 0;
+  let used = 0;
+  for (let i = 0; i < lineCount; i++) {
+    const r = rowsPerLine.get(i) ?? 1;
+    // A blank line late in a slide is a natural place to break.
+    if (i > start && blank(i) && used >= perSlide * 0.6) {
+      ranges.push([start, i]);
+      start = i + 1;
+      used = 0;
+      continue;
+    }
+    if (used + r > perSlide && i > start) {
+      ranges.push([start, i]);
+      start = i;
+      used = 0;
+    }
+    used += r;
+  }
+  if (start < lineCount) ranges.push([start, lineCount]);
+  // Don't start a slide with blank lines.
+  const trimmed = ranges
+    .map(([a, b]) => {
+      while (a < b && blank(a)) a++;
+      return [a, b] as [number, number];
+    })
+    .filter(([a, b]) => a < b);
+
+  const slides = trimmed.map(([from, to]) => {
+    const part: RenderInput = {
+      ...inp,
+      s: { ...s, code: "" },
+      hl: { ...inp.hl, lines: inp.hl.lines.slice(from, to) },
+      marks: sliceArr(inp.marks, from, to),
+      dim: sliceArr(inp.dim, from, to),
+      lineOffset: (inp.lineOffset ?? 0) + from,
+      notes: undefined,
+      problem: undefined,
+    };
+    return { inp: part, L: layout(part), from, to };
+  });
+  return { slides, W, H };
+}
+
+export function drawSlide(ctx: CanvasRenderingContext2D, deck: Deck, i: number, base: RenderInput, scale: number) {
+  const { W, H } = deck;
+  const { inp, L } = deck.slides[i];
+  const n = deck.slides.length;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(ctx, base, W, H);
+  drawWindow(ctx, inp, L.win);
+  drawMarks(ctx, inp, L);
+  drawGlyphs(ctx, placeGlyphs(inp, L), inp.fontStack);
+
+  // Footer: counter on the left, "swipe" on the right (watermark on the last slide).
+  const y = H - Math.max(22, FOOT / 2 + 2);
+  const left = Math.max(L.win.x, 20);
+  const right = W - left;
+  const counter = `${i + 1} / ${n}`;
+  ctx.font = `700 12px "JetBrains Mono Variable", ui-monospace, monospace`;
+  const cw = ctx.measureText(counter).width + 20;
+  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.beginPath();
+  ctx.roundRect(left, y - 12, cw, 24, 12);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(counter, left + cw / 2, y + 0.5);
+
+  const wm = base.s.watermark.trim();
+  const tail = i < n - 1 ? "swipe →" : wm;
+  if (tail) {
+    ctx.font = `600 12.5px ${UI_FONT}`;
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillText(tail, right, y + 0.5);
+  }
+  if (wm && i < n - 1) {
+    ctx.font = `500 12px ${UI_FONT}`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillText(wm, W / 2, y + 0.5);
+  }
+}
+
+export function renderSlide(deck: Deck, i: number, base: RenderInput, scale: number, canvas?: HTMLCanvasElement) {
+  const c = canvas ?? document.createElement("canvas");
+  c.width = Math.round(deck.W * scale);
+  c.height = Math.round(deck.H * scale);
+  drawSlide(c.getContext("2d")!, deck, i, base, scale);
+  return c;
+}
