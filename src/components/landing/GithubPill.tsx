@@ -1,66 +1,6 @@
-"use client";
-
-// The hero's GitHub button, lettered in the same pixel cells as the AlgoFrame wordmark:
-// [★]  STAR ON GITHUB  |  128
-// The count appears once it loads (and stays hidden if the repo is private).
-
-import { useEffect, useState } from "react";
-import PixelText from "./PixelText";
+// The navbar's GitHub button.
 
 export const REPO_URL = "https://github.com/pranshumg/AlgoFrame";
-
-/** A small star drawn as pixel cells. */
-function PixelStar() {
-  const rows = [
-    "....#....",
-    "....#....",
-    "...###...",
-    "#########",
-    ".#######.",
-    "..#####..",
-    "..##.##..",
-    ".##...##.",
-  ];
-  const step = 2.4;
-  return (
-    <svg width={9 * step} height={8 * step} viewBox={`0 0 ${9 * step} ${8 * step}`} aria-hidden="true" className="gh-star">
-      {rows.flatMap((row, r) =>
-        [...row].map((ch, c) =>
-          ch === "#" ? <rect key={`${r}-${c}`} x={c * step} y={r * step} width={step - 0.5} height={step - 0.5} fill="currentColor" /> : null,
-        ),
-      )}
-    </svg>
-  );
-}
-
-export default function GithubPill() {
-  const [stars, setStars] = useState<number | null>(null);
-  useEffect(() => {
-    fetch("/api/stars")
-      .then((r) => r.json())
-      .then((d: { stars: number | null }) => setStars(typeof d.stars === "number" ? d.stars : null))
-      .catch(() => {});
-  }, []);
-  const count = stars === null ? null : stars >= 1000 ? `${(stars / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(stars);
-
-  return (
-    <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="hero2-pill gh-pill group" aria-label={`Star AlgoFrame on GitHub${count ? ` (${count} stars)` : ""}`}>
-      <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[var(--ac)] text-[var(--ink)]">
-        <PixelStar />
-      </span>
-      <PixelText text="Star on GitHub" size={28} step={3} />
-      {count !== null && (
-        <>
-          <span className="h-5 w-px bg-[var(--line-2)]" aria-hidden="true" />
-          <PixelText text={count} size={28} step={3} color="#3ee68a" shadow="#1a7a4a" />
-        </>
-      )}
-      <span className="text-[var(--muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--text)]" aria-hidden="true">
-        →
-      </span>
-    </a>
-  );
-}
 
 /** The navbar's GitHub button: a dark key with a green edge, [GitHub mark] Star */
 export function GithubStarButton() {
