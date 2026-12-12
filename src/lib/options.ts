@@ -98,6 +98,12 @@ export const GRADIENTS: Gradient[] = [
   { id: "royal", label: "Royal", stops: ["#6366f1", "#1e1b4b"] },
   { id: "midnight", label: "Midnight", stops: ["#334155", "#0f172a"] },
   { id: "ember", label: "Ember", stops: ["#facc15", "#dc2626"] },
+  { id: "mint", label: "Mint", stops: ["#a7f3d0", "#2dd4bf", "#0e7490"] },
+  { id: "grape", label: "Grape", stops: ["#c084fc", "#7e22ce", "#3b0764"] },
+  { id: "flamingo", label: "Flamingo", stops: ["#fecdd3", "#fb7185", "#be185d"] },
+  { id: "ice", label: "Ice", stops: ["#e0f2fe", "#93c5fd", "#6366f1"] },
+  { id: "mango", label: "Mango", stops: ["#fde047", "#fb923c", "#f43f5e"] },
+  { id: "noir", label: "Noir", stops: ["#3f3f46", "#18181b", "#000000"] },
 ];
 
 export const WIDTH_PRESETS: { value: number | "auto"; label: string; hint?: string }[] = [

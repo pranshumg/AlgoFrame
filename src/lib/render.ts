@@ -1,19 +1,21 @@
 // AlgoFrame renderer: one layout pass shared by the Canvas (PNG) and SVG outputs.
 // Later phases (animation, carousel) reuse layout() and drawFrame().
 
+import { isScene, paintScene, sceneDataUrl } from "./scenes";
 import type { Highlighted, Token } from "./highlight";
 import type { Settings } from "./store";
 import { GRADIENTS } from "./options";
 import { PLATFORM_LABEL, cardColor, type ProblemCard } from "./problem";
+import { applyGlass, frameById, opsToSVG, paintOps, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
 
 export type RenderInput = {
   hl: Highlighted;
+  /** Seconds, for live scene backgrounds (leave out for a still). */
+  time?: number;
+  /** Loop length in seconds that live backgrounds repeat over. */
+  loop?: number;
   s: Settings;
   fontStack: string;
-  /** Loaded background image when s.background.kind === "image". */
-  bgImage?: HTMLImageElement | null;
-  /** Data URL of the same image, used by the SVG export. */
-  bgImageUrl?: string | null;
   /** Per source line (0-based): a coloured band, for highlights. */
   marks?: (LineMark | null)[];
   /** Per source line: true = draw faded ("dim the other lines"). */
@@ -49,6 +51,8 @@ export type Layout = {
   lineH: number;
   gutter: number;
   win: { x: number; y: number; w: number; h: number };
+  /** The code panel inside the frame (same as win unless the frame has a border, like Polaroid). */
+  inner: { x: number; y: number; w: number; h: number };
   headerH: number;
   codeX: number;
   codeY: number;
@@ -62,8 +66,8 @@ export type Layout = {
 
 const PADX = 24;
 const MIN_FONT = 11;
+const PHONE_MIN_FONT = 9;
 const MIN_WIN = 420;
-const RADIUS = 12;
 const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 export function codeFont(fontStack: string, size: number, style = 0): string {
@@ -76,6 +80,35 @@ let measureCtx: CanvasRenderingContext2D | null = null;
 function mctx(): CanvasRenderingContext2D {
   if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d")!;
   return measureCtx;
+}
+
+/** Width of a piece of frame UI text (title bars, tabs). */
+function measureUI(
+  text: string,
+  size: number,
+  weight: number,
+  mono: boolean | undefined,
+  pixel: boolean | undefined,
+  fontStack: string,
+): number {
+  const c = mctx();
+  c.font = `${weight} ${size}px ${pixel ? PIXEL_FONT_STACK : mono ? fontStack : UI_FONT_STACK}`;
+  return c.measureText(text).width;
+}
+
+/** The window's frame design, plus everything it needs to draw itself. */
+function frameFor(inp: RenderInput): { def: FrameDef; ctx: FrameCtx } {
+  const def = frameById(inp.s.frame);
+  return {
+    def,
+    ctx: {
+      hl: inp.hl,
+      title: inp.s.filename.trim(),
+      bar: inp.s.showWindow,
+      hasBg: inp.s.background.kind !== "none",
+      measure: (t, size, weight, mono, pixel) => measureUI(t, size, weight, mono, pixel, inp.fontStack),
+    },
+  };
 }
 
 /** Width of text at a given size. Measured at size 100 and scaled, with a cache. */
@@ -156,7 +189,10 @@ function wrapLine(line: Token[], avail: number, fontStack: string, size: number,
 export function layout(inp: RenderInput): Layout {
   const { hl, s, fontStack } = inp;
   const P = s.background.kind === "none" ? 0 : s.padding;
-  const headerH = s.showWindow ? 44 : 0;
+  const frame = frameById(s.frame);
+  const headerH = s.showWindow ? frame.headerH : 0;
+  const ins = frame.inset ?? NO_INSET;
+  const insX = ins.l + ins.r;
   let codeTop = s.showWindow ? 4 : 22;
   let codeBottom = 22;
 
@@ -169,20 +205,31 @@ export function layout(inp: RenderInput): Layout {
 
   let winW: number;
   let avail: number;
-  if (s.width === "auto") {
-    winW = Math.max(MIN_WIN, Math.ceil(2 * PADX + gutterAt(fs) + maxAt(fs)));
+  const phone = s.showWindow ? frame.phone : undefined;
+  if (phone) {
+    // Phones: fixed width; shrink the font (a little further than usual) so lines fit.
+    winW = phone.w;
+    const a0 = () => winW - insX - 2 * PADX - gutterAt(fs);
+    for (let i = 0; i < 3; i++) {
+      const m = maxAt(fs);
+      if (m <= a0()) break;
+      fs = Math.max(PHONE_MIN_FONT, Math.floor(((fs * a0()) / m) * 2) / 2);
+    }
+    avail = a0();
+  } else if (s.width === "auto") {
+    winW = Math.max(MIN_WIN, Math.ceil(2 * PADX + gutterAt(fs) + maxAt(fs))) + insX;
     avail = Infinity;
   } else {
     winW = s.width - 2 * P;
     if (s.autoFit) {
       for (let i = 0; i < 3; i++) {
-        const a = winW - 2 * PADX - gutterAt(fs);
+        const a = winW - insX - 2 * PADX - gutterAt(fs);
         const m = maxAt(fs);
         if (m <= a) break;
         fs = Math.max(MIN_FONT, Math.floor(((fs * a) / m) * 2) / 2);
       }
     }
-    avail = winW - 2 * PADX - gutterAt(fs);
+    avail = winW - insX - 2 * PADX - gutterAt(fs);
   }
 
   const rows: Row[] = [];
@@ -202,21 +249,36 @@ export function layout(inp: RenderInput): Layout {
   });
 
   const hasWatermark = s.watermark.trim().length > 0;
-  const pos = s.watermarkPos ?? "br";
-  const wmTop = pos[0] === "t";
+  let pos = s.watermarkPos ?? "br";
   // With little padding there's no room outside the window, so the watermark goes inside it.
   const wmInside = hasWatermark && P < 32;
+  // Some frames fill their whole title bar; a top watermark moves to the bottom there.
+  if (wmInside && s.showWindow && frame.barBusy && pos[0] === "t") pos = ("b" + pos[1]) as typeof pos;
+  const wmTop = pos[0] === "t";
   if (wmInside) {
     if (!wmTop) codeBottom += 16;
     else if (!s.showWindow) codeTop += 16; // with window controls it sits in the title bar instead
   }
 
   const lineH = Math.round(fs * 1.65);
-  const winH = headerH + codeTop + rows.length * lineH + codeBottom;
+  let winH = ins.t + headerH + codeTop + rows.length * lineH + codeBottom + ins.b;
+  if (phone) winH = Math.max(winH, Math.round(winW * phone.ratio)); // a real phone shape; code sits at the top
   const hasNotes = !!inp.notes?.length;
-  const W = winW + 2 * P + (hasNotes ? NOTE_GAP + NOTE_W : 0);
+  let W = winW + 2 * P + (hasNotes ? NOTE_GAP + NOTE_W : 0);
   let H = winH + 2 * P;
   const win = { x: P, y: P, w: winW, h: winH };
+  // Phones get a 9:16 canvas (stories, reels, status): widen or heighten the space around it.
+  if (phone && P > 0 && !hasNotes && !inp.problem?.enabled) {
+    if (H / W < 16 / 9) {
+      const extra = Math.round((W * 16) / 9 - H);
+      win.y += Math.floor(extra / 2);
+      H += extra;
+    } else {
+      const extra = Math.round((H * 9) / 16 - W);
+      win.x += Math.floor(extra / 2);
+      W += extra;
+    }
+  }
   // Problem card: sits on top, the window moves down below it.
   const cardH = inp.problem?.enabled ? problemCardHeight(inp.problem) : 0;
   const card = cardH ? { x: win.x, y: win.y, w: winW, h: cardH } : null;
@@ -224,7 +286,8 @@ export function layout(inp: RenderInput): Layout {
     win.y += cardH + CARD_GAP;
     H += cardH + CARD_GAP;
   }
-  const codeY0 = win.y + headerH + codeTop;
+  const codeY0 = win.y + ins.t + headerH + codeTop;
+  const inner = { x: win.x + ins.l, y: win.y + ins.t, w: win.w - insX, h: win.h - ins.t - ins.b };
   const notes = hasNotes ? placeNotes(inp.notes!, rows, win, codeY0, lineH) : [];
   if (notes.length) H = Math.max(H, Math.ceil(notes[notes.length - 1].y + notes[notes.length - 1].h) + Math.max(P, 16));
   const gutter = gutterAt(fs);
@@ -232,15 +295,20 @@ export function layout(inp: RenderInput): Layout {
   let watermark: Layout["watermark"] = null;
   if (hasWatermark) {
     let h = pos[1] as "l" | "c" | "r";
-    // In the title bar the centre belongs to the filename: move to the right instead.
-    if (wmInside && wmTop && s.showWindow && h === "c" && s.filename.trim()) h = "r";
+    // In the title bar, keep clear of the filename and of the window's own controls.
+    if (wmInside && wmTop && s.showWindow) {
+      const titled = !!s.filename.trim() || frame.id === "tab";
+      if (titled && ((h === "c" && frame.titleAlign === "center") || (h === "l" && frame.titleAlign === "left"))) h = "r";
+      if (h === "r" && frame.rightW > 0) h = titled && frame.titleAlign === "center" ? "l" : "c";
+    }
     const align = h === "l" ? "left" : h === "c" ? "center" : "right";
     let x: number;
     let y: number;
     if (wmInside) {
-      const left = wmTop && s.showWindow ? win.x + 84 : win.x + PADX; // clear of the window dots
-      x = h === "l" ? left : h === "c" ? win.x + win.w / 2 : win.x + win.w - PADX;
-      y = wmTop ? (s.showWindow ? win.y + 22 : win.y + 16) : win.y + win.h - 14;
+      const inBar = wmTop && s.showWindow;
+      const left = inBar ? inner.x + Math.max(PADX, frame.leftW) : inner.x + PADX; // clear of the window dots
+      x = h === "l" ? left : h === "c" ? inner.x + inner.w / 2 : inner.x + inner.w - PADX;
+      y = wmTop ? (inBar ? inner.y + headerH / 2 : inner.y + 16) : inner.y + inner.h - 14;
     } else {
       x = h === "l" ? P : h === "c" ? W / 2 : W - P;
       y = wmTop ? P / 2 : H - P / 2;
@@ -256,8 +324,9 @@ export function layout(inp: RenderInput): Layout {
     lineH,
     gutter,
     win,
+    inner,
     headerH,
-    codeX: win.x + PADX + gutter,
+    codeX: inner.x + PADX + gutter,
     codeY: codeY0,
     rows,
     watermark,
@@ -301,20 +370,20 @@ export function drawProblemCard(ctx: CanvasRenderingContext2D, inp: RenderInput,
     ctx.shadowOffsetY = 12;
   }
   ctx.beginPath();
-  ctx.roundRect(r.x, r.y, r.w, r.h, RADIUS);
+  ctx.roundRect(r.x, r.y, r.w, r.h, frameById(inp.s.frame).radius);
   ctx.fillStyle = hl.bg;
   ctx.fill();
   ctx.restore();
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(r.x, r.y, r.w, r.h, RADIUS);
+  ctx.roundRect(r.x, r.y, r.w, r.h, frameById(inp.s.frame).radius);
   ctx.clip();
   ctx.fillStyle = color;
   ctx.fillRect(r.x, r.y, r.w, 3); // accent along the top
   ctx.restore();
   ctx.beginPath();
-  ctx.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, RADIUS);
+  ctx.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, frameById(inp.s.frame).radius);
   ctx.strokeStyle = hl.dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
   ctx.lineWidth = 1;
   ctx.stroke();
@@ -454,7 +523,19 @@ function watermarkColor(inp: RenderInput, inside: boolean): string {
   return dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
 }
 
-const DOTS = ["#ff5f57", "#febc2e", "#28c840"];
+
+/** The watermark outside the window: a small glass pill with your handle. */
+type Badge = { x: number; y: number; w: number; h: number; r: number; text: string; tx: number };
+const BADGE_FONT = 12.5;
+function watermarkBadge(inp: RenderInput, wm: NonNullable<Layout["watermark"]>): Badge {
+  const text = inp.s.watermark.trim();
+  const tw = measureUI(text, BADGE_FONT, 650, false, false, inp.fontStack);
+  const h = 26, pad = 12;
+  const w = tw + pad * 2;
+  const x = wm.align === "left" ? wm.x : wm.align === "center" ? wm.x - w / 2 : wm.x - w;
+  const y = wm.y - h / 2;
+  return { x, y, w, h, r: h / 2, text, tx: x + pad };
+}
 
 // ---------- Canvas ----------
 
@@ -504,50 +585,27 @@ export function drawBackground(ctx: CanvasRenderingContext2D, inp: RenderInput, 
   } else if (b.kind === "solid") {
     ctx.fillStyle = b.color;
     ctx.fillRect(0, 0, W, H);
-  } else if (b.kind === "image" && inp.bgImage) {
-    const img = inp.bgImage;
-    const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-    const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
-    ctx.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  } else if (b.kind === "scene") {
+    const live = inp.s.liveBg !== false && inp.time !== undefined;
+    paintScene(ctx, isScene(b.id) ? b.id : "space", W, H, live ? { time: inp.time, loop: inp.loop } : {});
   }
 }
 
-/** The code window: shadow, fill, hairline border, and the title bar (dots + filename). */
+/** The code window, drawn in the chosen frame design (see frames.ts). */
 export function drawWindow(ctx: CanvasRenderingContext2D, inp: RenderInput, win: Layout["win"]) {
-  const { hl, s } = inp;
-  const { x, y, w, h } = win;
-  ctx.save();
-  if (s.background.kind !== "none") {
-    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-    ctx.shadowBlur = 48;
-    ctx.shadowOffsetY = 18;
-  }
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, RADIUS);
-  ctx.fillStyle = hl.bg;
-  ctx.fill();
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, RADIUS);
-  ctx.strokeStyle = hl.dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  const { def, ctx: fc } = frameFor(inp);
+  const amount = glassAmount(inp);
+  const g = applyGlass(def.ops(win, fc), amount, def.glassScreen);
+  paintOps(ctx, g.ops, { monoStack: inp.fontStack, frost: amount ? GLASS_BLUR : 0, body: g.body });
+}
 
-  if (s.showWindow) {
-    DOTS.forEach((c, i) => {
-      ctx.beginPath();
-      ctx.arc(x + 22 + i * 20, y + 22, 6, 0, Math.PI * 2);
-      ctx.fillStyle = c;
-      ctx.fill();
-    });
-    if (s.filename.trim()) {
-      ctx.font = `500 13px ${UI_FONT}`;
-      ctx.fillStyle = withAlpha(hl.fg, 0.6);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(s.filename.trim(), x + w / 2, y + 22, w - 160);
-    }
-  }
+/** Glass effect strength, 0 – 0.9 (only with a background behind the window). */
+const GLASS_BLUR = 18;
+function glassAmount(inp: RenderInput) {
+  if (inp.s.background.kind === "none") return 0;
+  const fixed = frameById(inp.s.frame).fixedGlass;
+  if (fixed !== undefined) return fixed; // the Glass frame is always glass
+  return Math.min(0.9, Math.max(0, (inp.s.glass ?? 0) / 100));
 }
 
 export function drawGlyphs(ctx: CanvasRenderingContext2D, glyphs: Glyph[], fontStack: string, dx = 0, dy = 0) {
@@ -576,10 +634,10 @@ function withAlphaAny(color: string, a: number) {
 /** Coloured line bands (highlights), clipped to the window's rounded corners. */
 export function drawMarks(ctx: CanvasRenderingContext2D, inp: RenderInput, L: Layout, dx = 0, dy = 0) {
   if (!inp.marks?.some(Boolean)) return;
-  const { x, y, w, h } = L.win;
+  const { x, y, w, h } = L.inner;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x + dx, y + dy, w, h, RADIUS);
+  ctx.roundRect(x + dx, y + dy, w, h, frameById(inp.s.frame).radius);
   ctx.clip();
   L.rows.forEach((row, i) => {
     const m = inp.marks![row.line];
@@ -636,17 +694,56 @@ export function drawNotes(ctx: CanvasRenderingContext2D, inp: RenderInput, L: La
 }
 
 export function drawWatermark(ctx: CanvasRenderingContext2D, inp: RenderInput, wm: NonNullable<Layout["watermark"]>) {
-  ctx.font = `500 12px ${UI_FONT}`;
-  ctx.textAlign = wm.align;
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = watermarkColor(inp, wm.inside);
-  ctx.fillText(inp.s.watermark.trim(), wm.x, wm.y);
+  const text = inp.s.watermark.trim();
+  if (wm.inside) {
+    // Inside the window it stays quiet: plain text in the theme's colour.
+    ctx.font = `600 12px ${UI_FONT}`;
+    ctx.textAlign = wm.align;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = watermarkColor(inp, true);
+    ctx.fillText(text, wm.x, wm.y);
+    return;
+  }
+  const b = watermarkBadge(inp, wm);
+  const a = Math.min(1, Math.max(0.1, inp.s.watermarkOpacity ?? 0.8));
+  ctx.save();
+  ctx.globalAlpha = a;
+  // pill
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 4;
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, b.r);
+  ctx.fillStyle = "rgba(14,12,22,0.66)";
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.beginPath();
+  ctx.roundRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, b.r - 0.5);
+  ctx.stroke();
+  // handle
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `650 ${BADGE_FONT}px ${UI_FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillText(b.text, b.tx, b.y + b.h / 2 + 0.5);
+  ctx.restore();
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, inp: RenderInput, L: Layout, scale: number) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, L.W, L.H);
   drawBackground(ctx, inp, L.W, L.H);
+  drawForeground(ctx, inp, L);
+}
+
+/** True when the window blurs what's behind it, so it must be redrawn whenever the background moves. */
+export function usesGlass(inp: RenderInput) {
+  return glassAmount(inp) > 0;
+}
+
+/** Everything except the background (window, code, notes, watermark). */
+export function drawForeground(ctx: CanvasRenderingContext2D, inp: RenderInput, L: Layout) {
   if (L.card && inp.problem) drawProblemCard(ctx, inp, L.card);
   drawWindow(ctx, inp, L.win);
   drawMarks(ctx, inp, L);
@@ -675,7 +772,7 @@ function esc(t: string) {
 export function renderToSVG(inp: RenderInput): string {
   const L = layout(inp);
   const { hl, s, fontStack } = inp;
-  const { x, y, w, h } = L.win;
+  const { x, y, w, h } = L.inner;
   const parts: string[] = [];
   const defs: string[] = [];
   const b = s.background;
@@ -687,13 +784,12 @@ export function renderToSVG(inp: RenderInput): string {
         g.stops.map((c, i) => `<stop offset="${i / (g.stops.length - 1)}" stop-color="${c}"/>`).join("") +
         `</linearGradient>`,
     );
-    parts.push(`<rect width="${L.W}" height="${L.H}" fill="url(#bg)"/>`);
+    parts.push(`<rect id="bgfill" width="${L.W}" height="${L.H}" fill="url(#bg)"/>`);
   } else if (b.kind === "solid") {
-    parts.push(`<rect width="${L.W}" height="${L.H}" fill="${esc(b.color)}"/>`);
-  } else if (b.kind === "image" && inp.bgImageUrl) {
-    parts.push(
-      `<image href="${esc(inp.bgImageUrl)}" width="${L.W}" height="${L.H}" preserveAspectRatio="xMidYMid slice"/>`,
-    );
+    parts.push(`<rect id="bgfill" width="${L.W}" height="${L.H}" fill="${esc(b.color)}"/>`);
+  } else if (b.kind === "scene") {
+    const url = sceneDataUrl(isScene(b.id) ? b.id : "space", L.W, L.H, 2);
+    parts.push(`<image id="bgfill" href="${url}" width="${L.W}" height="${L.H}" preserveAspectRatio="none"/>`);
   }
 
   if (b.kind !== "none") {
@@ -702,22 +798,22 @@ export function renderToSVG(inp: RenderInput): string {
     );
   }
   if (L.card && inp.problem) parts.push(problemCardSVG(inp, L.card, b.kind !== "none"));
-  parts.push(
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${RADIUS}" fill="${hl.bg}"${b.kind !== "none" ? ' filter="url(#sh)"' : ""}/>`,
-    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="${RADIUS}" fill="none" stroke="${hl.dark ? "#ffffff" : "#000000"}" stroke-opacity="0.08"/>`,
-  );
-
-  if (s.showWindow) {
-    DOTS.forEach((c, i) => parts.push(`<circle cx="${x + 22 + i * 20}" cy="${y + 22}" r="6" fill="${c}"/>`));
-    if (s.filename.trim()) {
-      parts.push(
-        `<text x="${x + w / 2}" y="${y + 22}" text-anchor="middle" dominant-baseline="central" font-family='${esc(UI_FONT)}' font-size="13" font-weight="500" fill="${hl.fg}" fill-opacity="0.6">${esc(s.filename.trim())}</text>`,
-      );
-    }
+  {
+    const { def, ctx: fc } = frameFor(inp);
+    const amount = glassAmount(inp);
+    const g = applyGlass(def.ops(L.win, fc), amount, def.glassScreen);
+    parts.push(
+      opsToSVG(g.ops, defs, {
+        monoStack: fontStack,
+        frost: amount ? GLASS_BLUR : 0,
+        body: g.body,
+        bgRef: b.kind !== "none" ? "bgfill" : null,
+      }),
+    );
   }
 
   if (inp.marks?.some(Boolean)) {
-    defs.push(`<clipPath id="win"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${RADIUS}"/></clipPath>`);
+    defs.push(`<clipPath id="win"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${frameById(s.frame).radius}"/></clipPath>`);
     const bands: string[] = [];
     L.rows.forEach((row, i) => {
       const m = inp.marks![row.line];
@@ -779,11 +875,28 @@ export function renderToSVG(inp: RenderInput): string {
   }
 
   if (L.watermark) {
-    const fill = watermarkColor(inp, L.watermark.inside);
-    const anchor = L.watermark.align === "left" ? "start" : L.watermark.align === "center" ? "middle" : "end";
-    parts.push(
-      `<text x="${L.watermark.x}" y="${L.watermark.y}" text-anchor="${anchor}" dominant-baseline="central" font-family='${esc(UI_FONT)}' font-size="12" font-weight="500" fill="${fill}">${esc(s.watermark.trim())}</text>`,
-    );
+    const text = esc(s.watermark.trim());
+    if (L.watermark.inside) {
+      const fill = watermarkColor(inp, true);
+      const anchor = L.watermark.align === "left" ? "start" : L.watermark.align === "center" ? "middle" : "end";
+      parts.push(
+        `<text x="${L.watermark.x}" y="${L.watermark.y}" text-anchor="${anchor}" dominant-baseline="central" font-family='${esc(UI_FONT)}' font-size="12" font-weight="600" fill="${fill}">${text}</text>`,
+      );
+    } else {
+      const b = watermarkBadge(inp, L.watermark);
+      const a = Math.min(1, Math.max(0.1, inp.s.watermarkOpacity ?? 0.8));
+      const cy = b.y + b.h / 2;
+      defs.push(
+        `<filter id="wmsh" x="-20%" y="-50%" width="140%" height="220%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/></filter>`,
+      );
+      parts.push(
+        `<g opacity="${a}">` +
+          `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.r}" fill="rgba(14,12,22,0.66)" filter="url(#wmsh)"/>` +
+          `<rect x="${b.x + 0.5}" y="${b.y + 0.5}" width="${b.w - 1}" height="${b.h - 1}" rx="${b.r - 0.5}" fill="none" stroke="rgba(255,255,255,0.16)"/>` +
+          `<text x="${b.tx}" y="${cy + 0.5}" dominant-baseline="central" font-family='${esc(UI_FONT)}' font-size="${BADGE_FONT}" font-weight="650" fill="#fff">${text}</text>` +
+          `</g>`,
+      );
+    }
   }
 
   return (
@@ -802,10 +915,10 @@ function problemCardSVG(inp: RenderInput, r: { x: number; y: number; w: number; 
   const c = mctx();
   const out: string[] = [];
   out.push(
-    `<clipPath id="cardclip"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${RADIUS}"/></clipPath>`,
-    `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${RADIUS}" fill="${hl.bg}"${shadow ? ' filter="url(#sh)"' : ""}/>`,
+    `<clipPath id="cardclip"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${frameById(inp.s.frame).radius}"/></clipPath>`,
+    `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${frameById(inp.s.frame).radius}" fill="${hl.bg}"${shadow ? ' filter="url(#sh)"' : ""}/>`,
     `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="3" fill="${color}" clip-path="url(#cardclip)"/>`,
-    `<rect x="${r.x + 0.5}" y="${r.y + 0.5}" width="${r.w - 1}" height="${r.h - 1}" rx="${RADIUS}" fill="none" stroke="${hl.dark ? "#ffffff" : "#000000"}" stroke-opacity="0.08"/>`,
+    `<rect x="${r.x + 0.5}" y="${r.y + 0.5}" width="${r.w - 1}" height="${r.h - 1}" rx="${frameById(inp.s.frame).radius}" fill="none" stroke="${hl.dark ? "#ffffff" : "#000000"}" stroke-opacity="0.08"/>`,
   );
   const x0 = r.x + 20;
   const x1 = r.x + r.w - 20;

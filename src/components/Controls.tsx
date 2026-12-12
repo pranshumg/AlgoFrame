@@ -1,37 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PLATFORM_LABEL, cardColor, lookupProblem, parseProblemUrl, type ProblemCard } from "@/lib/problem";
-import { FONTS, GRADIENTS, PADDINGS, THEMES, WIDTH_PRESETS } from "@/lib/options";
+import { FONTS, GRADIENTS, PADDINGS, THEMES, WIDTH_PRESETS, fontStack } from "@/lib/options";
+import { FRAMES, FRAME_CATEGORIES, type FrameCategory, type FrameId } from "@/lib/frames";
+import { highlight } from "@/lib/highlight";
+import { SCENES, sceneDataUrl } from "@/lib/scenes";
+import { ensureFont } from "@/lib/fonts";
+import { clearMeasureCache, renderToCanvas } from "@/lib/render";
+import { EMPTY_PROBLEM } from "@/lib/problem";
 import {
   HIGHLIGHT_COLORS,
   WATERMARK_POSITIONS,
+  encodeSettings,
   loadPresets,
+  pickSettings,
   pickStyle,
   savePresets,
   useStore,
   type Highlight,
   type Preset,
+  type Settings,
   type WatermarkPos,
 } from "@/lib/store";
 import { Label, Section, Segmented, Select, Toggle } from "./ui";
 
 export default function Controls({ notify }: { notify: (msg: string) => void }) {
   const s = useStore();
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const onImage = (f: File | undefined) => {
-    if (!f) return;
-    if (!f.type.startsWith("image/")) return notify("Pick an image file");
-    if (f.size > 8 * 1024 * 1024) return notify("Image is over 8 MB");
-    const r = new FileReader();
-    r.onload = () => {
-      s.setBgImage(String(r.result));
-      s.set({ background: { kind: "image" } });
-    };
-    r.readAsDataURL(f);
-  };
-
   const bg = s.background;
   const chip = (on: boolean) =>
     `flex h-9 items-center justify-center gap-2 rounded-[10px] border-[1.5px] text-xs font-semibold transition ${
@@ -40,27 +35,22 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         : "border-[var(--line)] bg-[var(--panel-2)] text-[var(--muted)] hover:text-[var(--text)]"
     }`;
 
+  const num = (i: number) => String(i + (s.mode === "animate" ? 1 : 0)).padStart(2, "0");
+
   return (
-    <aside className="scroll-thin flex h-full flex-col overflow-y-auto border-[var(--line)] bg-[var(--panel)] lg:border-l">
-      {s.mode === "animate" && <AnimationSection />}
-      <ProblemSection notify={notify} />
+    <Deck animate={s.mode === "animate"}>
+      {s.mode === "animate" && (
+        <Group id="motion" n="01" title="Motion">
+          <AnimationSection />
+        </Group>
+      )}
 
-      <Section letter="A" title="Theme">
-        <Select
-          ariaLabel="Syntax theme"
-          value={s.theme}
-          onChange={(theme) => s.set({ theme })}
-          options={THEMES.map((t) => ({ value: t.id, label: t.label }))}
-        />
-      </Section>
+      <Group id="style" n={num(1)} title="Style">
+      <ThemeSection />
 
-      <Section letter="B" title="Font">
-        <Select
-          ariaLabel="Code font"
-          value={s.font}
-          onChange={(font) => s.set({ font })}
-          options={FONTS.map((f) => ({ value: f.id, label: f.label }))}
-        />
+
+      <Section title="Font">
+        <FontPicker />
         <div className="flex items-center gap-3">
           <Label>Size</Label>
           <input
@@ -77,8 +67,12 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         </div>
       </Section>
 
-      <Section letter="C" title="Background">
-        <div className="grid grid-cols-5 gap-2">
+      <FrameSection />
+      </Group>
+
+      <Group id="canvas" n={num(2)} title="Canvas">
+      <Section title="Background">
+        <div className="grid grid-cols-8 gap-2">
           {GRADIENTS.map((g) => {
             const active = bg.kind === "gradient" && bg.id === g.id;
             return (
@@ -89,17 +83,45 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
                 aria-label={`${g.label} gradient`}
                 aria-pressed={active}
                 onClick={() => s.set({ background: { kind: "gradient", id: g.id } })}
-                className={`h-9 rounded-[9px] border-[1.5px] transition ${
-                  active
-                    ? "border-[var(--text)] shadow-[0_3px_0_0_var(--ac)]"
-                    : "border-transparent hover:-translate-y-0.5"
+                className={`relative h-8 rounded-[9px] transition ${
+                  active ? "ring-2 ring-[var(--ac)] ring-offset-2 ring-offset-[var(--panel)]" : "hover:-translate-y-0.5"
                 }`}
                 style={{ background: `linear-gradient(135deg, ${g.stops.join(", ")})` }}
-              />
+              >
+                {active && (
+                  <span className="absolute inset-0 m-auto grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac)]">
+                    ✓
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex items-center gap-2 pt-1">
+          <Label>Scenes</Label>
+          <a
+            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}`}
+            className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]"
+          >
+            All scenes →
+          </a>
+          {bg.kind === "scene" && (
+            <span className="ml-auto flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+              <span className={`h-1.5 w-1.5 rounded-full ${s.liveBg ? "pulse-dot bg-[var(--ac)]" : "bg-[var(--faint)]"}`} />
+              {s.liveBg ? "Live" : "Still"}
+            </span>
+          )}
+        </div>
+        <SceneTiles />
+        {bg.kind === "scene" && (
+          <div className="rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--panel-2)] px-3 py-2.5">
+            <Toggle label="Live motion" checked={s.liveBg} onChange={(liveBg) => s.set({ liveBg })} />
+            <p className="mt-1 text-[11.5px] leading-snug text-[var(--muted)]">
+              Moves in the preview and in GIF / video exports (Animate). PNG and SVG save a still.
+            </p>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
           <label className={`${chip(bg.kind === "solid")} cursor-pointer`} title="Solid colour">
             <input
               type="color"
@@ -108,43 +130,15 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
               onClick={() => bg.kind !== "solid" && s.set({ background: { kind: "solid", color: "#1c1826" } })}
               className="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0"
             />
-            Solid
+            Solid colour
           </label>
-          <button
-            type="button"
-            onClick={() =>
-              s.bgImage && bg.kind !== "image" ? s.set({ background: { kind: "image" } }) : fileRef.current?.click()
-            }
-            className={chip(bg.kind === "image")}
-          >
-            Image
-          </button>
           <button type="button" onClick={() => s.set({ background: { kind: "none" } })} className={chip(bg.kind === "none")}>
             None
           </button>
         </div>
-        {bg.kind === "image" && (
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="text-xs font-medium text-[var(--sky)] hover:underline"
-          >
-            Change image
-          </button>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            onImage(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
       </Section>
 
-      <Section letter="D" title="Layout">
+      <Section title="Layout">
         <div className="space-y-1.5">
           <Label>Padding</Label>
           <Segmented
@@ -168,7 +162,12 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         <Toggle label="Line numbers" checked={s.lineNumbers} onChange={(lineNumbers) => s.set({ lineNumbers })} />
       </Section>
 
-      <Section letter="E" title="Watermark">
+      </Group>
+
+      <Group id="extras" n={num(3)} title="Extras">
+      <ProblemSection notify={notify} />
+
+      <Section title="Watermark">
         <input
           value={s.watermark}
           onChange={(e) => s.set({ watermark: e.target.value.slice(0, 60) })}
@@ -180,13 +179,243 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
       </Section>
 
       {s.mode === "image" && <HighlightsSection />}
+      </Group>
 
-      <Presets notify={notify} />
+      <Group id="presets" n={num(4)} title="Presets">
+        <Presets notify={notify} />
+      </Group>
 
-      <p className="mt-auto px-5 py-4 text-[11px] leading-relaxed text-[var(--faint)]">
-        Everything runs in your browser. Your code is never uploaded.
+      <p className="flex items-center gap-2 pb-2 pt-6 text-[12px] text-[var(--faint)]">
+        <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" />
+        Runs in your browser. Your code is never uploaded.
       </p>
-    </aside>
+    </Deck>
+  );
+}
+
+const FRAME_SAMPLE = `int best = 0;
+for (int x : a)
+    best = max(best, x);`;
+
+/** Frame picker: real mini renders of the frames in one category, as tiles you click.
+ *  The full gallery (/frames) is one link away and carries your settings there and back. */
+function FrameSection() {
+  const s = useStore();
+  const frame = FRAMES.find((f) => f.id === s.frame) ?? FRAMES[0];
+  const [cat, setCat] = useState<FrameCategory>(frame.category);
+  // Follow the frame when it changes from somewhere else (gallery, share link, preset).
+  useEffect(() => setCat(frame.category), [frame.category]);
+
+  const galleryHref = `/frames#s=${encodeSettings(pickSettings(s) as Settings)}`;
+  const list = FRAMES.filter((f) => f.category === cat);
+  const glassFixed = frame.fixedGlass !== undefined;
+  const glassOn = s.glass > 0;
+
+  return (
+    <Section
+      title="Frame"
+      right={
+        <a href={galleryHref} className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]">
+          All {FRAMES.length} in gallery →
+        </a>
+      }
+    >
+      <div role="tablist" aria-label="Frame styles" className="flex gap-1 rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--panel-2)] p-1">
+        {FRAME_CATEGORIES.map((c) => {
+          const on = c.id === cat;
+          const hasCurrent = c.id === frame.category;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setCat(c.id)}
+              className={`relative h-7 flex-1 rounded-[7px] text-[12px] font-semibold transition ${
+                on ? "bg-[var(--panel-3)] text-[var(--text)]" : "text-[var(--muted)] hover:text-[var(--text)]"
+              }`}
+            >
+              {c.label}
+              {hasCurrent && !on && (
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--ac)]" aria-label="current frame is here" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div key={cat} className="tab-in grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {list.map((f) => (
+          <FrameTile key={f.id} id={f.id as FrameId} label={f.label} on={f.id === frame.id} />
+        ))}
+      </div>
+
+      {frame.phone && (
+        <p className="rounded-[10px] border border-[var(--line-2)] bg-[var(--panel-2)] px-3 py-2 text-[12px] leading-snug text-[var(--muted)]">
+          📱 Phone frames make a tall 9:16 image for stories and reels. The font shrinks to fit, so short snippets look best.
+        </p>
+      )}
+      {glassFixed ? (
+        <p className="text-[12px] text-[var(--muted)]">Glass frame: the frosted glass is built in.</p>
+      ) : (
+        <>
+          <Toggle label="Glass effect" checked={glassOn} onChange={(on) => s.set({ glass: on ? 45 : 0 })} />
+          {glassOn && (
+            <div className="flex items-center gap-3">
+              <Label>Blur</Label>
+              <input
+                type="range"
+                min={10}
+                max={90}
+                step={5}
+                value={s.glass}
+                onChange={(e) => s.set({ glass: Number(e.target.value) })}
+                className="range flex-1"
+                aria-label="Glass strength"
+              />
+              <span className="w-11 text-right font-mono text-xs tabular-nums text-[var(--muted)]">{s.glass}%</span>
+            </div>
+          )}
+        </>
+      )}
+      {(glassOn || glassFixed) && s.background.kind === "none" && (
+        <p className="text-[12px] text-[var(--muted)]">Glass needs a background behind the window.</p>
+      )}
+    </Section>
+  );
+}
+
+/** Scene backgrounds as picture tiles. */
+function SceneTiles() {
+  const s = useStore();
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    // draw the small previews after first paint so the panel opens instantly
+    const t = setTimeout(() => setUrls(Object.fromEntries(SCENES.map((sc) => [sc.id, sceneDataUrl(sc.id, 320, 180)]))), 50);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {SCENES.map((sc) => {
+        const on = s.background.kind === "scene" && s.background.id === sc.id;
+        return (
+          <button
+            key={sc.id}
+            type="button"
+            aria-pressed={on}
+            title={sc.label}
+            onClick={() => s.set({ background: { kind: "scene", id: sc.id } })}
+            className={`group relative h-[58px] overflow-hidden rounded-[10px] bg-[var(--panel-3)] bg-cover bg-center text-left transition duration-200 hover:-translate-y-0.5 ${
+              on ? "ring-2 ring-[var(--ac)] ring-offset-2 ring-offset-[var(--panel)]" : ""
+            }`}
+            style={urls[sc.id] ? { backgroundImage: `url(${urls[sc.id]})` } : undefined}
+          >
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1 pt-4 text-[10.5px] font-semibold text-white">
+              {sc.label}
+            </span>
+            {on && (
+              <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac)]">
+                ✓
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const thumbCache = new Map<string, string>();
+
+/** One frame as a small live render using your theme, font, background and glass. */
+function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean }) {
+  const s = useStore();
+  const bg = s.background;
+  const key = [id, s.theme, s.font, s.glass, JSON.stringify(bg)].join("|");
+  const [src, setSrc] = useState<string | null>(() => thumbCache.get(key) ?? null);
+
+  useEffect(() => {
+    const hit = thumbCache.get(key);
+    if (hit) return setSrc(hit);
+    let cancelled = false;
+    (async () => {
+      if (await ensureFont(s.font)) clearMeasureCache();
+      const hl = await highlight(FRAME_SAMPLE, "cpp", s.theme);
+      if (cancelled) return;
+      const st = useStore.getState();
+      const { canvas } = renderToCanvas(
+        {
+          hl,
+          fontStack: fontStack(s.font),
+          s: {
+            ...pickSettings(st),
+            frame: id,
+            code: FRAME_SAMPLE,
+            filename: "main.cpp",
+            background: bg,
+            padding: 16,
+            fontSize: 12,
+            width: 300,
+            autoFit: false,
+            lineNumbers: false,
+            showWindow: true,
+            watermark: "",
+            highlights: [],
+            problem: EMPTY_PROBLEM,
+          } as Settings,
+        },
+        1.5,
+      );
+      const url = canvas.toDataURL("image/png");
+      thumbCache.set(key, url);
+      if (!cancelled) setSrc(url);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const tileBg =
+    bg.kind === "gradient"
+      ? `linear-gradient(135deg, ${(GRADIENTS.find((g) => g.id === bg.id) ?? GRADIENTS[0]).stops.join(", ")})`
+      : bg.kind === "solid"
+        ? bg.color
+        : bg.kind === "scene"
+          ? `center / cover url(${sceneDataUrl(bg.id, 320, 180)})`
+          : "var(--ink)";
+
+  return (
+    <button
+      type="button"
+      onClick={() => s.set({ frame: id, showWindow: true })}
+      aria-pressed={on}
+      title={label}
+      className={`group overflow-hidden rounded-[12px] border-[1.5px] text-left transition duration-200 hover:-translate-y-0.5 ${
+        on ? "border-[var(--ac)] shadow-[0_0_0_3px_rgba(62,230,138,0.18)]" : "border-[var(--line)] hover:border-[var(--line-2)]"
+      }`}
+    >
+      <span className="relative block h-[84px] overflow-hidden p-1" style={{ background: tileBg }}>
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.05]" />
+        ) : (
+          <span className="h-full w-full animate-pulse rounded-[6px] bg-black/20" />
+        )}
+        {on && (
+          <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[var(--ac)] text-[9px] font-bold text-[var(--ink)]">
+            ✓
+          </span>
+        )}
+      </span>
+      <span
+        className={`block truncate bg-[var(--panel-2)] px-2.5 py-1.5 text-[12px] font-semibold ${
+          on ? "text-[var(--ac)]" : "text-[var(--text)]"
+        }`}
+      >
+        {label}
+      </span>
+    </button>
   );
 }
 
@@ -199,8 +428,15 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
   const [tags, setTags] = useState(p.tags.join(", "));
   const set = (patch: Partial<ProblemCard>) => s.set({ problem: { ...useStore.getState().problem, ...patch } });
 
-  // Keep the tags text box in step when a lookup or share link changes them.
-  useEffect(() => setTags(p.tags.join(", ")), [p.tags]);
+  const parseTags = (v: string) => v.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8);
+  // Keep the boxes in step when a lookup, preset or share link changes them,
+  // but never while you're typing (so "dp, " keeps its comma).
+  const tagsKey = p.tags.join(",");
+  useEffect(() => {
+    setTags((cur) => (parseTags(cur).join(",") === tagsKey ? cur : p.tags.join(", ")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagsKey]);
+  useEffect(() => setLink(p.url), [p.url]);
 
   const look = async (url: string) => {
     if (!parseProblemUrl(url)) {
@@ -226,7 +462,6 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
 
   return (
     <Section
-      letter="P"
       title="Problem card"
       right={
         <div className="w-[86px] text-[12.5px]">
@@ -320,7 +555,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
             value={tags}
             onChange={(e) => {
               setTags(e.target.value);
-              set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8) });
+              set({ tags: parseTags(e.target.value) });
             }}
             placeholder="Tags, comma separated: dp, greedy"
             aria-label="Tags"
@@ -344,7 +579,7 @@ function HighlightsSection() {
     s.set({ highlights: [...list, { lines: "", note: "", color }] });
   };
   return (
-    <Section letter="G" title="Highlights">
+    <Section title="Highlights">
       {list.length === 0 && (
         <p className="text-[12px] leading-relaxed text-[var(--muted)]">
           Point at the lines that matter: give a line range like <span className="font-mono text-[var(--text)]">3-5</span>, and
@@ -410,15 +645,14 @@ function HighlightsSection() {
   );
 }
 
-/** Animation timing: typing, speed, hold and morph durations. */
+/** Animation: the code types itself out, then stays on screen for a moment. */
 function AnimationSection() {
   const s = useStore();
   const a = s.anim;
-  const set = (patch: Partial<typeof a>) => s.set({ anim: { ...a, ...patch } });
+  const set = (patch: Partial<typeof a>) => s.set({ anim: { ...a, ...patch, typing: true } });
   return (
-    <Section letter="▶" title="Animation">
-      <Toggle label="Type out step 1" checked={a.typing} onChange={(typing) => set({ typing })} />
-      <div className={`space-y-1.5 transition ${a.typing ? "" : "pointer-events-none opacity-40"}`}>
+    <Section>
+      <div className="space-y-1.5">
         <Label>Typing speed</Label>
         <Segmented
           ariaLabel="Typing speed"
@@ -432,9 +666,9 @@ function AnimationSection() {
         />
       </div>
       <div className="space-y-1.5">
-        <Label>Hold each step</Label>
+        <Label>Pause at the end</Label>
         <Segmented
-          ariaLabel="Hold each step"
+          ariaLabel="Pause at the end"
           value={a.hold}
           onChange={(hold) => set({ hold })}
           options={[
@@ -442,19 +676,6 @@ function AnimationSection() {
             { value: 1.6, label: "1.6s" },
             { value: 2.5, label: "2.5s" },
             { value: 4, label: "4s" },
-          ]}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Morph between steps</Label>
-        <Segmented
-          ariaLabel="Morph duration"
-          value={a.morph}
-          onChange={(morph) => set({ morph })}
-          options={[
-            { value: 0.6, label: "Quick" },
-            { value: 0.9, label: "Smooth" },
-            { value: 1.4, label: "Slow" },
           ]}
         />
       </div>
@@ -553,7 +774,7 @@ function Presets({ notify }: { notify: (msg: string) => void }) {
   };
 
   return (
-    <Section letter="F" title="Presets">
+    <Section>
       <div className="flex gap-2">
         <input
           value={name}
@@ -578,9 +799,7 @@ function Presets({ notify }: { notify: (msg: string) => void }) {
               <button
                 type="button"
                 onClick={() => {
-                  s.applyStyle(
-                    p.style.background.kind === "image" && !s.bgImage ? { ...p.style, background: { kind: "none" } } : p.style,
-                  );
+                  s.applyStyle(p.style);
                   notify(`Applied “${p.name}”`);
                 }}
                 className="flex-1 truncate rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-left text-sm hover:border-[var(--ac)]"
@@ -600,5 +819,282 @@ function Presets({ notify }: { notify: (msg: string) => void }) {
         </ul>
       )}
     </Section>
+  );
+}
+
+/* ---------------------------------------------------------------- the control deck */
+
+const GROUPS: { id: string; label: string; icon: ReactNode }[] = [
+  { id: "motion", label: "Motion", icon: <IconMotion /> },
+  { id: "style", label: "Style", icon: <IconStyle /> },
+  { id: "canvas", label: "Canvas", icon: <IconCanvas /> },
+  { id: "extras", label: "Extras", icon: <IconExtras /> },
+  { id: "presets", label: "Presets", icon: <IconPresets /> },
+];
+
+/**
+ * All settings in one panel with a rotating gradient edge. A rail on the left stays in view,
+ * lights up the group you're looking at, and jumps to any group.
+ */
+function Deck({ animate, children }: { animate: boolean; children: ReactNode }) {
+  const groups = GROUPS.filter((g) => animate || g.id !== "motion");
+  const [active, setActive] = useState(groups[0].id);
+
+  useEffect(() => {
+    let raf = 0;
+    const pick = () => {
+      raf = 0;
+      const els = groups.map((g) => document.getElementById(`group-${g.id}`)).filter(Boolean) as HTMLElement[];
+      if (!els.length) return;
+      const doc = document.documentElement;
+      // At the very bottom the last (short) group can never reach the line, so pick it outright.
+      if (window.innerHeight + window.scrollY >= doc.scrollHeight - 4) {
+        setActive(els[els.length - 1].id.replace("group-", ""));
+        return;
+      }
+      const line = window.innerHeight * 0.35;
+      let cur = els[0];
+      for (const el of els) if (el.getBoundingClientRect().top <= line) cur = el;
+      setActive(cur.id.replace("group-", ""));
+    };
+    const onScroll = () => (raf ||= requestAnimationFrame(pick));
+    pick();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      cancelAnimationFrame(raf);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animate]);
+
+  const idx = Math.max(0, groups.findIndex((g) => g.id === active));
+
+  return (
+    <div className="deck relative rounded-[26px]">
+      <div className="relative flex rounded-[26px] bg-[linear-gradient(180deg,rgba(28,24,39,0.96),rgba(17,15,23,0.98))]">
+        {/* rail */}
+        <nav aria-label="Settings groups" className="sticky top-[84px] hidden w-[76px] shrink-0 self-start py-5 sm:block">
+          <div className="relative flex flex-col items-center gap-1.5">
+            <span
+              className="absolute left-2.5 right-2.5 h-[60px] rounded-[16px] border border-[rgba(62,230,138,0.35)] bg-[rgba(62,230,138,0.1)] shadow-[0_0_24px_-6px_var(--ac)] transition-transform duration-500 ease-[cubic-bezier(0.2,0.9,0.2,1)]"
+              style={{ transform: `translateY(${idx * 66}px)`, top: 0 }}
+            />
+            {groups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => document.getElementById(`group-${g.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                aria-current={active === g.id}
+                className={`relative z-10 flex h-[60px] w-[56px] flex-col items-center justify-center gap-1 rounded-[16px] transition ${
+                  active === g.id ? "text-[var(--ac)]" : "text-[var(--faint)] hover:text-[var(--text)]"
+                }`}
+              >
+                {g.icon}
+                <span className="pix text-[8.5px] uppercase tracking-[0.06em]">{g.label}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="min-w-0 flex-1 border-[var(--line)] px-5 pb-4 sm:border-l sm:px-7">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** One group of settings: a big glowing number, a title, and its rows. */
+function Group({ id, n, title, children }: { id: string; n: string; title: string; children: ReactNode }) {
+  return (
+    <section id={`group-${id}`} className="scroll-mt-[90px] pt-7">
+      <div className="mb-2 flex items-end gap-4">
+        <span className="group-num display text-[46px] leading-[0.8]">{n}</span>
+        <h2 className="display pb-0.5 text-[26px] leading-none">{title}</h2>
+      </div>
+      <div className="group-rows">{children}</div>
+    </section>
+  );
+}
+
+const ico = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+function IconStyle() {
+  return (
+    <svg {...ico}>
+      <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.1-4-7.8-9-7.8Z" />
+      <circle cx="7.5" cy="11" r="1" fill="currentColor" />
+      <circle cx="10.5" cy="7.5" r="1" fill="currentColor" />
+      <circle cx="15" cy="7.5" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+function IconCanvas() {
+  return (
+    <svg {...ico}>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <rect x="7" y="8" width="10" height="8" rx="1.5" />
+    </svg>
+  );
+}
+function IconExtras() {
+  return (
+    <svg {...ico}>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
+    </svg>
+  );
+}
+function IconPresets() {
+  return (
+    <svg {...ico}>
+      <path d="M6 3h12v18l-6-4-6 4Z" />
+    </svg>
+  );
+}
+function IconMotion() {
+  return (
+    <svg {...ico}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m10 8.5 5 3.5-5 3.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/* ---------------------------------------------------------------- theme & font pickers */
+
+const THEME_SNIPPET = `const best = max(a, 42); // AC\nreturn "ok";`;
+type Palette = { bg: string; fg: string; colors: string[] };
+const paletteCache = new Map<string, Palette>();
+
+/** Themes as colour tiles, each painted with that theme's real colours. */
+function ThemeSection() {
+  const s = useStore();
+  const [pal, setPal] = useState<Record<string, Palette>>(() => Object.fromEntries(paletteCache));
+  const [all, setAll] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const t of THEMES) {
+        if (paletteCache.has(t.id)) continue;
+        try {
+          const hl = await highlight(THEME_SNIPPET, "typescript", t.id);
+          const colors: string[] = [];
+          for (const line of hl.lines)
+            for (const tok of line) {
+              const c = tok.color?.toLowerCase();
+              if (c && c !== hl.fg.toLowerCase() && !colors.includes(c) && tok.content.trim()) colors.push(c);
+            }
+          paletteCache.set(t.id, { bg: hl.bg, fg: hl.fg, colors: colors.slice(0, 4) });
+        } catch {
+          /* skip a theme that fails to load */
+        }
+        if (cancelled) return;
+        setPal(Object.fromEntries(paletteCache));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const first = THEMES.slice(0, 9);
+  const shown = all ? THEMES : first.some((t) => t.id === s.theme) ? first : [THEMES.find((t) => t.id === s.theme)!, ...first.slice(0, 8)];
+
+  return (
+    <Section
+      title="Theme"
+    >
+      <div className="grid grid-cols-3 gap-2">
+        {shown.map((t) => {
+          const p = pal[t.id];
+          const on = s.theme === t.id;
+          const c = p?.colors ?? [];
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => s.set({ theme: t.id })}
+              aria-pressed={on}
+              title={t.label}
+              className={`group relative h-[66px] overflow-hidden rounded-[11px] border-[1.5px] p-2 text-left transition duration-200 hover:-translate-y-0.5 ${
+                on ? "border-[var(--ac)] shadow-[0_0_0_3px_rgba(62,230,138,0.18)]" : "border-[var(--line)] hover:border-[var(--line-2)]"
+              }`}
+              style={{ background: p?.bg ?? "var(--panel-2)" }}
+            >
+              {p ? (
+                <>
+                  <span className="flex gap-1">
+                    <i className="h-1.5 w-5 rounded-full" style={{ background: c[0] ?? p.fg }} />
+                    <i className="h-1.5 w-8 rounded-full" style={{ background: c[1] ?? p.fg }} />
+                  </span>
+                  <span className="mt-1 flex gap-1 pl-2">
+                    <i className="h-1.5 w-4 rounded-full" style={{ background: c[2] ?? p.fg }} />
+                    <i className="h-1.5 w-6 rounded-full" style={{ background: c[3] ?? c[0] ?? p.fg }} />
+                  </span>
+                  <span className="absolute bottom-1.5 left-2 right-2 truncate text-[10.5px] font-semibold" style={{ color: p.fg }}>
+                    {t.label}
+                  </span>
+                </>
+              ) : (
+                <span className="absolute inset-0 animate-pulse bg-[var(--panel-3)]" />
+              )}
+              {on && (
+                <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[var(--ac)] text-[9px] font-bold text-[var(--ink)]">
+                  ✓
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={() => setAll((v) => !v)}
+        className="w-full rounded-[10px] border border-dashed border-[var(--line-2)] py-2 text-[12.5px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac)]"
+      >
+        {all ? "Show fewer" : `Show all ${THEMES.length} themes`}
+      </button>
+    </Section>
+  );
+}
+
+/** Fonts, each shown in itself. */
+function FontPicker() {
+  const s = useStore();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let changed = false;
+      for (const f of FONTS) changed = (await ensureFont(f.id)) || changed;
+      if (changed) clearMeasureCache();
+      if (!cancelled) setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {FONTS.map((f) => {
+        const on = s.font === f.id;
+        return (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => s.set({ font: f.id })}
+            aria-pressed={on}
+            className={`rounded-[11px] border-[1.5px] px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 ${
+              on
+                ? "border-[var(--ac)] bg-[rgba(62,230,138,0.08)]"
+                : "border-[var(--line)] bg-[var(--panel-2)] hover:border-[var(--line-2)]"
+            } ${ready ? "" : "opacity-70"}`}
+            style={{ fontFamily: fontStack(f.id), fontSizeAdjust: "ex-height 0.53" }}
+          >
+            <span className={`block truncate text-[13.5px] ${on ? "text-[var(--ac)]" : "text-[var(--text)]"}`}>{f.label}</span>
+            <span className="mt-0.5 block text-[11.5px] text-[var(--muted)]">{"{ } => 0O 1lI"}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

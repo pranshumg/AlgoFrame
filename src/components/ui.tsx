@@ -2,27 +2,32 @@
 
 import type { ReactNode } from "react";
 
-/** A control group, lettered like a contest problem: "A · Theme". */
+/** One row of settings: a title (optional, with something on the right) and its controls. */
 export function Section({
-  letter,
   title,
   children,
   right,
 }: {
-  letter: string;
-  title: string;
+  /** Leave out when the group heading already says it. */
+  title?: string;
   children: ReactNode;
   right?: ReactNode;
 }) {
   return (
-    <section className="border-b border-[var(--line)] px-5 py-4">
-      <div className="mb-3 flex items-center gap-2.5">
-        <span className="tag grid h-6 w-6 place-items-center rounded-md border border-[var(--line-2)] bg-[var(--panel-2)] text-[var(--ac)]">
-          {letter}
-        </span>
-        <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
-        <div className="ml-auto">{right}</div>
-      </div>
+    <section
+      className="spot row-glow relative -mx-3 rounded-[16px] px-3 py-5"
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }}
+    >
+      {(title || right) && (
+        <div className="mb-3.5 flex items-center gap-2.5">
+          {title && <h3 className="text-[14.5px] font-semibold text-[var(--text)]">{title}</h3>}
+          <div className="ml-auto">{right}</div>
+        </div>
+      )}
       <div className="space-y-3">{children}</div>
     </section>
   );
@@ -37,11 +42,13 @@ export function Select({
   onChange,
   options,
   ariaLabel,
+  className = "",
 }: {
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
   ariaLabel?: string;
+  className?: string;
 }) {
   return (
     <div className="relative">
@@ -49,7 +56,7 @@ export function Select({
         aria-label={ariaLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="field cursor-pointer appearance-none pr-8"
+        className={`field cursor-pointer appearance-none pr-8 ${className}`}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

@@ -1,6 +1,8 @@
 "use client";
 
+import { isScene, type SceneId } from "./scenes";
 import { create } from "zustand";
+import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 import { DEFAULT_CODE } from "./options";
 import { EMPTY_PROBLEM, type ProblemCard } from "./problem";
@@ -28,8 +30,18 @@ export const HIGHLIGHT_COLORS = ["#3ee68a", "#ff9a3c", "#8f6dff", "#59c9ff", "#f
 export type Background =
   | { kind: "gradient"; id: string }
   | { kind: "solid"; color: string }
-  | { kind: "image" }
+  | { kind: "scene"; id: SceneId }
   | { kind: "none" };
+
+/** Any saved background that isn't valid any more (old uploaded images, unknown ids) becomes the default. */
+export function cleanBackground(b: unknown): Background {
+  const x = b as Record<string, unknown> | null;
+  if (x && x.kind === "gradient" && typeof x.id === "string") return { kind: "gradient", id: x.id };
+  if (x && x.kind === "solid" && typeof x.color === "string" && /^#[0-9a-f]{3,8}$/i.test(x.color)) return { kind: "solid", color: x.color };
+  if (x && x.kind === "scene" && isScene(x.id)) return { kind: "scene", id: x.id };
+  if (x && x.kind === "none") return { kind: "none" };
+  return { kind: "gradient", id: "aurora" };
+}
 
 /** Everything that defines how an image looks. Saved in share links. */
 export type Settings = {
@@ -43,6 +55,12 @@ export type Settings = {
   padding: number;
   background: Background;
   showWindow: boolean;
+  /** Window frame design (see frames.ts) */
+  frame: FrameId;
+  /** Glass effect on the window: 0 = off, up to 90 = how see-through */
+  glass: number;
+  /** Scene backgrounds move (preview, GIF, video). */
+  liveBg: boolean;
   lineNumbers: boolean;
   watermark: string;
   /** t/b = top/bottom, l/c/r = left/centre/right */
@@ -78,6 +96,9 @@ export const DEFAULTS: Settings = {
   padding: 48,
   background: { kind: "gradient", id: "aurora" },
   showWindow: true,
+  frame: DEFAULT_FRAME,
+  glass: 0,
+  liveBg: true,
   lineNumbers: true,
   watermark: "",
   watermarkPos: "br",
@@ -93,19 +114,14 @@ export const DEFAULTS: Settings = {
 };
 
 type Store = Settings & {
-  /** Data URL of an uploaded background image. Not stored in links. */
-  bgImage: string | null;
   set: (patch: Partial<Settings>) => void;
-  setBgImage: (url: string | null) => void;
   applyStyle: (s: Partial<Style>) => void;
 };
 
 export const useStore = create<Store>((set) => ({
   ...DEFAULTS,
-  bgImage: null,
   set: (patch) => set(patch),
-  setBgImage: (bgImage) => set({ bgImage }),
-  applyStyle: (s) => set(s),
+  applyStyle: (s) => set(s.background ? { ...s, background: cleanBackground(s.background) } : s),
 }));
 
 export function pickSettings(s: Settings): Settings {
@@ -123,8 +139,7 @@ export function pickStyle(s: Settings): Style {
 // ---------- share links ----------
 
 export function encodeSettings(s: Settings): string {
-  const bg = s.background.kind === "image" ? DEFAULTS.background : s.background;
-  return compressToEncodedURIComponent(JSON.stringify({ ...pickSettings(s), background: bg }));
+  return compressToEncodedURIComponent(JSON.stringify(pickSettings(s)));
 }
 
 export function decodeSettings(hash: string): Partial<Settings> | null {
@@ -180,6 +195,9 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
         tags: Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === "string").slice(0, 8).map((t) => t.slice(0, 28)) : [],
       };
     }
+    if ("background" in out) out.background = cleanBackground(out.background);
+    if ("frame" in out && !FRAMES.some((f) => f.id === out.frame)) delete out.frame;
+    if ("glass" in out) out.glass = typeof out.glass === "number" ? Math.min(90, Math.max(0, Math.round(out.glass))) : 0;
     if ("watermarkPos" in out && !WATERMARK_POSITIONS.includes(out.watermarkPos as WatermarkPos)) delete out.watermarkPos;
     if (typeof out.watermarkOpacity === "number")
       out.watermarkOpacity = Math.min(1, Math.max(0.1, out.watermarkOpacity as number));

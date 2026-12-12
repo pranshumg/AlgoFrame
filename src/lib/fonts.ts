@@ -11,6 +11,7 @@ function ensureUiFonts() {
     document.fonts.load(`500 13px "Bricolage Grotesque Variable"`),
     document.fonts.load(`700 18px "Bricolage Grotesque Variable"`),
     document.fonts.load(`800 12px "JetBrains Mono Variable"`),
+    document.fonts.load(`400 13px "Silkscreen"`), // the 8-bit frame's title
   ]).catch(() => undefined);
   return uiFonts;
 }

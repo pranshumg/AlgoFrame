@@ -1,6 +1,6 @@
 "use client";
 
-// The giant "ALGOFRAME" wordmark, drawn as a grid of cells (like pixels in a frame).
+// The giant "AlgoFrame" wordmark, drawn as a grid of cells (like pixels in a frame).
 // On load the cells fly in from scattered positions and snap into the letters, left to right.
 // They scatter away from the mouse, spring back, and a few cells flash at random.
 
@@ -19,7 +19,7 @@ type Cell = {
   edge: boolean; // only cells on the bottom/right edge cast a shadow
 };
 
-const WORD = "ALGOFRAME";
+const WORD = "AlgoFrame";
 const FONT = (size: number) => `800 ${size}px "Bricolage Grotesque Variable", system-ui, sans-serif`;
 
 const COLORS = {
@@ -75,9 +75,11 @@ export default function HeroWordmark() {
       const size = (100 * W) / w100;
       setFont(size);
       const m = o.measureText(WORD);
-      const ascent = Math.ceil(m.actualBoundingBoxAscent);
+      // Use the capital height as the top, so the tall lowercase "l" is trimmed to line up
+      // with the tops of "A" and "F" instead of sticking out above them.
+      const ascent = Math.ceil(o.measureText("AF").actualBoundingBoxAscent);
       const descent = Math.ceil(m.actualBoundingBoxDescent);
-      const algoEnd = o.measureText("ALGO").width;
+      const algoEnd = o.measureText("Algo").width;
 
       step = Math.max(4, Math.round(W / 165));
       side = step * 3;

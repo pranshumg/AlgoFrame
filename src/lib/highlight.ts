@@ -44,7 +44,9 @@ export async function highlight(code: string, lang: string, theme: string): Prom
 }
 
 function luminance(hex: string): number {
-  const m = /^#?([0-9a-f]{6})/i.exec(hex);
+  let h = hex.replace("#", "");
+  if (/^[0-9a-f]{3,4}$/i.test(h)) h = [...h.slice(0, 3)].map((c) => c + c).join(""); // #fff → ffffff
+  const m = /^([0-9a-f]{6})/i.exec(h);
   if (!m) return 0;
   const n = parseInt(m[1], 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

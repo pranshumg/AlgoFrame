@@ -188,11 +188,10 @@ export function prepare(
   base: Settings,
   fontStack: string,
   anim: AnimSettings,
-  bgImage?: HTMLImageElement | null,
   problem?: ProblemCard,
 ): Prepared {
   const raw = hls.map((hl, i) => {
-    const inp: RenderInput = { hl, s: { ...base, code: codes[i] }, fontStack, bgImage, problem };
+    const inp: RenderInput = { hl, s: { ...base, code: codes[i] }, fontStack, problem };
     const L = layout(inp);
     return { inp, L, glyphs: placeGlyphs(inp, L) };
   });
@@ -259,7 +258,7 @@ export function drawAnimFrame(ctx: CanvasRenderingContext2D, P: Prepared, t: num
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
   const seg = segmentAt(P, t);
   const first = P.steps[0];
-  drawBackground(ctx, first.inp, P.W, P.H);
+  drawBackground(ctx, { ...first.inp, time: t, loop: P.duration }, P.W, P.H);
 
   if (seg.kind === "hold" || seg.kind === "type") {
     const S = P.steps[seg.step];

@@ -34,9 +34,9 @@ export function Logo({
     <Link href="/" className="flex items-center gap-3" aria-label="AlgoFrame home">
       <LogoMark size={mark} className={markClass} />
       <span className="leading-none">
-        {/* Matches the hero wordmark: all capitals, ALGO in white, FRAME in green. */}
-        <span className="display block tracking-[-0.03em]" style={{ fontSize: size, fontWeight: 800 }}>
-          ALGO<span className="text-[var(--ac)]">FRAME</span>
+        {/* "Algo" in white, "Frame" in green. */}
+        <span className="display block whitespace-nowrap tracking-[-0.03em]" style={{ fontSize: size, fontWeight: 800 }}>
+          A<span className="trim-cap">l</span>go<span className="text-[var(--ac)]">Frame</span>
         </span>
         {sub && <span className="tag mt-1 block text-[var(--faint)]">{sub}</span>}
       </span>

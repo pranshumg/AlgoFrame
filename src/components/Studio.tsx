@@ -6,8 +6,8 @@ import { Logo } from "./Logo";
 import { Segmented, Select } from "./ui";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
-import { LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
-import { clearMeasureCache, renderToCanvas, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
+import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
+import { clearMeasureCache, drawBackground, drawForeground, drawFrame, layout, renderToCanvas, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, supportsMp4 } from "@/lib/exporters";
 import { decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
@@ -23,7 +23,6 @@ const MODES: { value: Mode; label: string }[] = [
 
 /** Same line split as the highlighter, so line counts always agree. */
 const splitLines = (code: string) => code.replace(/\t/g, "    ").replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
-const MAX_STEPS = 12;
 const FPS = 30;
 
 export default function Studio() {
@@ -32,7 +31,6 @@ export default function Studio() {
   const animating = store.mode === "animate";
   const multi = animating; // the mode that edits several versions of the code
   const [hl, setHl] = useState<Highlighted | null>(null);
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [layoutInfo, setLayoutInfo] = useState<Layout | null>(null);
   const [scale, setScale] = useState<Scale>(2);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
@@ -53,6 +51,10 @@ export default function Studio() {
   const [exporting, setExporting] = useState<{ label: string; done: number; total: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [carousel, setCarousel] = useState(false);
+
+  // "Accepted" celebration after a successful export or copy.
+  const [win, setWin] = useState<{ n: number; label: string }>({ n: 0, label: "" });
+  const celebrate = useCallback((label: string) => setWin((w) => ({ n: w.n + 1, label })), []);
 
   const notify = useCallback((msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -84,11 +86,12 @@ export default function Studio() {
     if (l && l !== settings.lang) useStore.getState().set({ lang: l });
   }, [settings.filename, settings.autoLang, settings.lang]);
 
-  // Animation needs at least one step.
+  // The animation types out exactly the code in the editor (one version, no steps).
   useEffect(() => {
-    if (animating && store.steps.length === 0) store.set({ steps: [store.code] });
-    const max = Math.max(1, store.steps.length);
-    if (active >= max) setActive(max - 1);
+    if (!animating) return;
+    if (store.steps.length !== 1 || store.steps[0] !== store.code || !store.anim.typing)
+      store.set({ steps: [store.code], anim: { ...store.anim, typing: true } });
+    if (active !== 0) setActive(0);
   }, [animating, store, active]);
 
   // 4. Highlight (debounced while typing).
@@ -133,14 +136,6 @@ export default function Studio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [multi, stepsKey, settings.lang, settings.theme]);
 
-  // 5. Background image element.
-  useEffect(() => {
-    if (!store.bgImage) return setImg(null);
-    const el = new Image();
-    el.onload = () => setImg(el);
-    el.src = store.bgImage;
-  }, [store.bgImage]);
-
   const input = useMemo<RenderInput | null>(
     () =>
       hl
@@ -148,13 +143,11 @@ export default function Studio() {
             hl,
             s: settings,
             fontStack: fontStack(settings.font),
-            bgImage: img,
-            bgImageUrl: store.bgImage,
             problem: settings.problem.enabled ? settings.problem : undefined,
             ...highlightInputs(settings.highlights, settings.dimOthers, hl.lines.length),
           }
         : null,
-    [hl, settings, img, store.bgImage],
+    [hl, settings],
   );
 
   // 6. Draw the still preview.
@@ -173,6 +166,48 @@ export default function Studio() {
     };
   }, [input, settings.font, animating]);
 
+  // 6a. Live scene backgrounds keep moving in the still preview. The window and code are drawn
+  // once and reused; only the scene is repainted each frame. (Glass blurs the moving scene,
+  // so then the whole image is redrawn, a little less often.) Exports stay still.
+  useEffect(() => {
+    if (animating || !input || input.s.background.kind !== "scene" || !input.s.liveBg) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let last = 0;
+    const start = performance.now();
+    const L = layout(input);
+    const glass = usesGlass(input);
+    const gap = glass ? 50 : 33;
+    let fg: HTMLCanvasElement | null = null;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < gap) return;
+      last = now;
+      const c = canvasRef.current;
+      if (!c || document.hidden) return;
+      const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+      const w = Math.round(L.W * dpr), h = Math.round(L.H * dpr);
+      if (c.width !== w || c.height !== h) return; // wait for the still render to size the canvas
+      const ctx = c.getContext("2d")!;
+      const frame = { ...input, time: (now - start) / 1000, loop: 12 };
+      if (glass) return drawFrame(ctx, frame, L, dpr);
+      if (!fg || fg.width !== w || fg.height !== h) {
+        fg = document.createElement("canvas");
+        fg.width = w;
+        fg.height = h;
+        const f = fg.getContext("2d")!;
+        f.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawForeground(f, input, L);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBackground(ctx, frame, L.W, L.H);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(fg, 0, 0);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [input, animating]);
+
   // 6b. Prepare the animation whenever its steps or look change.
   useEffect(() => {
     if (!animating || !hls || hls.length !== store.steps.length) return;
@@ -181,14 +216,14 @@ export default function Studio() {
       if (await ensureFont(settings.font)) clearMeasureCache();
       if (cancelled) return;
       setPrep(
-        prepare(hls, store.steps, settings, fontStack(settings.font), settings.anim, img, settings.problem.enabled ? settings.problem : undefined),
+        prepare(hls, store.steps, settings, fontStack(settings.font), settings.anim, settings.problem.enabled ? settings.problem : undefined),
       );
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [animating, hls, settings, img]);
+  }, [animating, hls, settings]);
 
   const drawAt = useCallback(
     (t: number) => {
@@ -274,29 +309,9 @@ export default function Studio() {
 
   // ---------- steps ----------
 
-  const editorValue = multi ? (store.steps[active] ?? store.code) : store.code;
+  const editorValue = store.code;
   const setEditor = (code: string) => {
-    if (!multi) {
-      store.set(store.steps.length ? { code, steps: [code, ...store.steps.slice(1)] } : { code });
-      return;
-    }
-    const steps = [...store.steps];
-    steps[active] = code;
-    store.set(active === 0 ? { steps, code } : { steps });
-  };
-  const addStep = () => {
-    if (store.steps.length >= MAX_STEPS) return notify(`Up to ${MAX_STEPS} steps`, false);
-    const steps = [...store.steps];
-    steps.splice(active + 1, 0, steps[active] ?? store.code);
-    store.set({ steps });
-    setActive(active + 1);
-    setPlaying(false);
-  };
-  const removeStep = (i: number) => {
-    if (store.steps.length <= 1) return;
-    const steps = store.steps.filter((_, k) => k !== i);
-    store.set(i === 0 ? { steps, code: steps[0] } : { steps });
-    setActive(Math.max(0, Math.min(active, steps.length - 1) - (i < active ? 1 : 0)));
+    store.set(multi ? { code, steps: [code] } : { code });
   };
 
   // ---------- export ----------
@@ -325,6 +340,8 @@ export default function Studio() {
       const name = `${baseName}${scale > 1 ? `@${scale}x` : ""}.png`;
       download(await pngBlob(), name);
       notify(`Saved ${name}`);
+    celebrate("SVG exported");
+      celebrate("PNG exported");
     } catch {
       notify("Export failed", false);
     } finally {
@@ -344,6 +361,7 @@ export default function Studio() {
       if (!("ClipboardItem" in window)) throw new Error("unsupported");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob() })]);
       notify("Image copied to clipboard");
+      celebrate("Copied to clipboard");
     } catch {
       notify("Your browser blocked copying images. Use Export instead.", false);
     }
@@ -353,7 +371,7 @@ export default function Studio() {
     const url = `${window.location.origin}${window.location.pathname}#s=${encodeSettings(settings)}`;
     try {
       await navigator.clipboard.writeText(url);
-      notify(store.background.kind === "image" ? "Link copied (images aren't included in links)" : "Share link copied");
+      notify("Share link copied");
     } catch {
       notify("Couldn't copy the link", false);
     }
@@ -386,6 +404,7 @@ export default function Studio() {
       } else blob = await exportWebm(prep, scale, FPS, onProgress, ac.signal);
       download(blob, `${baseName}.${ext}`);
       notify(`Saved ${baseName}.${ext} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`);
+      celebrate(`${ext.toUpperCase()} exported`);
     } catch (e) {
       if (e instanceof Cancelled) notify("Export cancelled", false);
       else notify(e instanceof Error ? e.message : "Export failed", false);
@@ -417,6 +436,55 @@ export default function Studio() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Stage: the grid lights up around the cursor, and the preview tilts toward it with a glare.
+  const stageBox = useRef<HTMLElement>(null);
+  const [full, setFull] = useState(false);
+  const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
+  const onStageMove = (e: React.PointerEvent) => {
+    const el = stageBox.current;
+    if (!el || e.pointerType === "touch") return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--sx", `${e.clientX - r.left}px`);
+    el.style.setProperty("--sy", `${e.clientY - r.top}px`);
+    const c = canvasRef.current?.getBoundingClientRect();
+    if (c && c.width) {
+      const px = Math.max(-1, Math.min(1, (e.clientX - (c.left + c.width / 2)) / (r.width / 2)));
+      const py = Math.max(-1, Math.min(1, (e.clientY - (c.top + c.height / 2)) / (r.height / 2)));
+      el.style.setProperty("--ry", `${(px * 5).toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${(-py * 4).toFixed(2)}deg`);
+      el.style.setProperty("--gx", `${(((e.clientX - c.left) / c.width) * 100).toFixed(1)}%`);
+      el.style.setProperty("--gy", `${(((e.clientY - c.top) / c.height) * 100).toFixed(1)}%`);
+    }
+  };
+  const onStageLeave = () => {
+    const el = stageBox.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+    el.style.setProperty("--sx", "-999px");
+    el.style.setProperty("--sy", "-999px");
+  };
+
+  const switchMode = (mode: Mode) => {
+    setPlaying(false);
+    setActive(0);
+    store.set({ mode });
+  };
+  // A new look (not just new code) replays the stage's little "render" flash.
+  const lookKey = `${settings.frame}|${settings.theme}|${JSON.stringify(settings.background)}|${settings.glass}|${settings.font}|${settings.padding}`;
+  const glowColors = (() => {
+    const b = settings.background;
+    if (b.kind === "gradient") return (GRADIENTS.find((g) => g.id === b.id) ?? GRADIENTS[0]).stops;
+    if (b.kind === "solid") return [b.color, b.color];
+    return ["#3ee68a", "#8f6dff"];
+  })();
+
   const exportW = frame ? Math.round(frame.W * scale) : 0;
   const exportH = frame ? Math.round(frame.H * scale) : 0;
   const lineCount = editorValue.split("\n").length;
@@ -425,115 +493,139 @@ export default function Studio() {
   const playStep = prep ? stepAt(prep, time) : 0;
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-[var(--ink)] text-[var(--text)]">
+    <div className="min-h-screen bg-[var(--ink)] text-[var(--text)]">
       {/* ---------- top bar ---------- */}
-      <header className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--panel)] px-4">
-        <div className="flex items-center gap-4">
+      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[rgba(21,18,29,0.85)] px-3 backdrop-blur-md sm:px-5">
+        <span className="aurora-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]" aria-hidden="true" />
+        <div className="flex min-w-0 items-center gap-3">
           <Logo sub="studio" />
-          <div className="hidden w-[200px] md:block">
-            <Segmented<Mode>
-              ariaLabel="Mode"
-              value={store.mode}
-              onChange={(mode) => {
-                setPlaying(false);
-                setActive(0);
-                store.set({ mode });
-              }}
-              options={MODES}
-            />
-          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="hidden w-[124px] sm:block">
-            <Segmented<Scale>
-              ariaLabel="Export scale"
-              value={scale}
-              onChange={setScale}
-              options={[
-                { value: 1, label: "1x" },
-                { value: 2, label: "2x" },
-                { value: 4, label: "4x" },
-              ]}
-            />
-          </div>
-          <button type="button" className="btn btn-icon" onClick={copyLink} title="Copy share link" aria-label="Copy share link">
+
+        <div className="hidden md:block">
+          <ModeSwitch value={store.mode} onChange={switchMode} />
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <a
+            href={`/frames#s=${encodeSettings(settings)}`}
+            className="btn hidden h-10 lg:inline-flex"
+            title="Browse every frame design"
+          >
+            <FramesIcon /> Frames
+          </a>
+          <button type="button" className="btn btn-icon h-10 w-10" onClick={copyLink} title="Copy share link" aria-label="Copy share link">
             <LinkIcon />
           </button>
-          {animating ? (
-            <>
-              <button type="button" className="btn" onClick={() => runExport("gif")} disabled={!prep || !!exporting} title="Export a looping GIF">
-                GIF
-              </button>
-              <button
-                type="button"
-                className="btn btn-ac"
-                onClick={() => runExport("mp4")}
-                disabled={!prep || !!exporting}
-                title="Export video (Ctrl/Cmd + S)"
-              >
-                <DownloadIcon /> {supportsMp4() || typeof window === "undefined" ? "Export MP4" : "Export WebM"}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn hidden lg:inline-flex"
-                onClick={() => setCarousel(true)}
-                disabled={!input}
-                title="Split into slides for a LinkedIn or X carousel"
-              >
-                <SlidesIcon /> Carousel
-              </button>
-              <button
-                type="button"
-                className="btn hidden sm:inline-flex"
-                onClick={saveSvg}
-                disabled={!input}
-                title="Download SVG"
-              >
-                SVG
-              </button>
-              <button type="button" className="btn" onClick={copyImage} disabled={!stillReady} title="Copy image (Ctrl/Cmd + Shift + C)">
-                <CopyIcon /> <span className="hidden md:inline">Copy</span>
-              </button>
-              <button type="button" className="btn btn-ac" onClick={savePng} disabled={!stillReady || busy} title="Export PNG (Ctrl/Cmd + S)">
-                <DownloadIcon /> Export
-              </button>
-            </>
-          )}
+          <ExportMenu
+            animating={animating}
+            scale={scale}
+            setScale={setScale}
+            disabled={animating ? !prep || !!exporting : !stillReady || busy}
+            primaryLabel={animating ? (supportsMp4() || typeof window === "undefined" ? "Export MP4" : "Export WebM") : "Export PNG"}
+            onPrimary={() => (animating ? runExport("mp4") : savePng())}
+            items={
+              animating
+                ? [{ label: "GIF (looping)", hint: "smaller, no sound", onClick: () => runExport("gif") }]
+                : [
+                    { label: "SVG", hint: "sharp at any size", onClick: saveSvg },
+                    { label: "Copy image", hint: "Ctrl/Cmd + Shift + C", onClick: copyImage },
+                    { label: "Carousel", hint: "slides for LinkedIn / X", onClick: () => setCarousel(true) },
+                  ]
+            }
+          />
         </div>
       </header>
 
       {/* ---------- workspace ---------- */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)_312px] lg:overflow-hidden">
-        {/* stage (first on mobile) */}
-        <section className="graph-paper relative order-1 flex h-[52vh] min-h-[320px] shrink-0 flex-col lg:order-2 lg:h-auto">
-          {/* mode switch on small screens */}
-          <div className="absolute left-1/2 top-3 z-10 w-[270px] -translate-x-1/2 md:hidden">
-            <Segmented<Mode>
-              ariaLabel="Mode"
-              value={store.mode}
-              onChange={(mode) => {
-                setPlaying(false);
-                setActive(0);
-                store.set({ mode });
-              }}
-              options={MODES}
-            />
+      <div className="mx-auto grid w-full max-w-[1720px] gap-5 px-3 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(440px,1fr)] lg:items-start">
+        {/* stage: stays in view while you scroll through the code and settings */}
+        <section
+          ref={stageBox}
+          onPointerMove={onStageMove}
+          onPointerLeave={onStageLeave}
+          className={`stage stage-live flex flex-col overflow-hidden rounded-[22px] border border-[var(--line)] ${
+            full
+              ? "fixed inset-3 z-50 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] sm:inset-6"
+              : "relative h-[58vh] min-h-[340px] lg:sticky lg:top-[84px] lg:h-[calc(100dvh-104px)]"
+          }`}
+        >
+          {/* grid spotlight that follows the cursor */}
+          <div className="stage-spot pointer-events-none absolute inset-0" aria-hidden="true" />
+          {/* live ambient glow, tinted with your background colours */}
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            <span className="stage-blob stage-blob-a" style={{ background: glowColors[0] }} />
+            <span className="stage-blob stage-blob-b" style={{ background: glowColors[glowColors.length - 1] }} />
+            <span className="stage-blob stage-blob-c" style={{ background: glowColors[Math.floor(glowColors.length / 2)] }} />
           </div>
-          <div className={`flex-1 p-8 lg:p-14 ${animating ? "pb-24 lg:pb-28" : ""}`}>
-            <div ref={stageRef} className="flex h-full w-full items-center justify-center">
-              <div className={`viewfinder ${ready ? "" : "hidden"}`}>
-                <canvas ref={canvasRef} aria-label="Code image preview" className="block" style={{ width: displayW, height: displayH }} />
+          {/* preview toolbar */}
+          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[rgba(17,15,23,0.55)] px-3 py-2 backdrop-blur-md sm:px-4">
+            <div className="flex min-w-0 items-center gap-2.5 font-mono text-[11.5px] text-[var(--muted)]">
+              <span className="flex items-center gap-1.5 rounded-full bg-[rgba(62,230,138,0.14)] px-2 py-0.5 font-bold text-[var(--ac)]">
+                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> {animating ? (playing ? "playing" : "paused") : "live"}
+              </span>
+              {frame ? (
+                <>
+                  <span className="text-[var(--text)]">
+                    {exportW}×{exportH}
+                  </span>
+                  {!animating && layoutInfo && (
+                    <span className="hidden sm:inline">
+                      {layoutInfo.fontSize}px
+                      {layoutInfo.fontSize !== settings.fontSize && <span className="text-[var(--tle)]"> · fitted</span>}
+                      {layoutInfo.wrapped && <span className="text-[var(--tle)]"> · wrapped</span>}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>compiling…</span>
+              )}
+            </div>
+            <div className="md:hidden">
+              <ModeSwitch value={store.mode} onChange={switchMode} compact />
+            </div>
+            <div className="hidden items-center gap-1.5 md:flex">
+              {fit < 1 && <span className="mr-1 font-mono text-[11.5px] text-[var(--faint)]">zoom {Math.round(fit * 100)}%</span>}
+              {!animating && (
+                <button type="button" className="stage-tool" onClick={copyImage} disabled={!stillReady} title="Copy image" aria-label="Copy image">
+                  <CopyIcon />
+                </button>
+              )}
+              <button
+                type="button"
+                className="stage-tool"
+                onClick={() => setFull((f) => !f)}
+                title={full ? "Exit fullscreen (Esc)" : "Fullscreen preview"}
+                aria-label={full ? "Exit fullscreen" : "Fullscreen preview"}
+              >
+                {full ? <ShrinkIcon /> : <ExpandIcon />}
+              </button>
+            </div>
+          </div>
+          <div className={`relative min-h-0 flex-1 p-8 lg:p-12 ${animating ? "pb-24 lg:pb-28" : "pb-14 lg:pb-16"}`}>
+            <div ref={stageRef} className="flex h-full min-h-0 w-full items-center justify-center">
+              <div className={`preview-tilt ${ready ? "" : "hidden"}`}>
+                <div key={lookKey} className="viewfinder stage-pop relative">
+                  <canvas ref={canvasRef} aria-label="Code image preview" className="preview-canvas block" style={{ width: displayW, height: displayH }} />
+                  <span className="preview-glare pointer-events-none absolute inset-0" aria-hidden="true" />
+                  <span className="stage-scan pointer-events-none absolute inset-0" aria-hidden="true" />
+                </div>
               </div>
-              {!ready && <p className="tag text-[var(--muted)]">Compiling highlighter…</p>}
+              {!ready && (
+                <div className="flex flex-col items-center gap-3">
+                  <span className="loader-bars" aria-hidden="true">
+                    <i /><i /><i />
+                  </span>
+                  <p className="tag text-[var(--muted)]">Compiling highlighter…</p>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* dock */}
+          {win.n > 0 && <Accepted key={win.n} label={win.label} />}
+
+          {/* animation player */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
-            {animating ? (
+            {animating && (
               <Player
                 prep={prep}
                 time={time}
@@ -543,44 +635,50 @@ export default function Studio() {
                 onSeek={seek}
                 exportSize={`${exportW}×${exportH}`}
               />
-            ) : (
-              <div className="pointer-events-auto flex items-center gap-3 rounded-[12px] border-[1.5px] border-[var(--line-2)] bg-[rgba(21,18,29,0.92)] px-3 py-1.5 font-mono text-[11.5px] text-[var(--muted)] shadow-[0_3px_0_0_#000] backdrop-blur">
-                {layoutInfo ? (
-                  <>
-                    <span className="rounded-[5px] bg-[var(--ac)] px-1.5 py-0.5 font-bold text-[var(--ink)]">AC</span>
-                    <span className="text-[var(--text)]">
-                      {exportW}×{exportH}
-                    </span>
-                    <span>
-                      {layoutInfo.fontSize}px
-                      {layoutInfo.fontSize !== settings.fontSize && <span className="text-[var(--tle)]"> fit</span>}
-                    </span>
-                    {layoutInfo.wrapped && <span className="text-[var(--tle)]">wrapped</span>}
-                    {fit < 1 && <span className="hidden sm:inline">view {Math.round(fit * 100)}%</span>}
-                  </>
-                ) : (
-                  <span>compiling…</span>
-                )}
-              </div>
             )}
           </div>
         </section>
+        {full && (
+          <button
+            type="button"
+            aria-label="Exit fullscreen"
+            className="fixed inset-0 z-40 cursor-zoom-out bg-[rgba(5,4,8,0.8)] backdrop-blur-sm"
+            onClick={() => setFull(false)}
+          />
+        )}
 
+        <div className="flex min-w-0 flex-col gap-5">
         {/* code editor */}
-        <section className="order-2 flex min-h-[420px] flex-col border-t border-[var(--line)] bg-[var(--panel)] lg:order-1 lg:min-h-0 lg:border-r lg:border-t-0">
-          <div className="flex items-center gap-2 border-b border-[var(--line)] p-3">
-            <div className="relative min-w-0 flex-1">
+        <section
+          className="editor-card flex h-[560px] flex-col overflow-hidden rounded-[20px] border-[1.5px] border-[var(--line)] transition-colors duration-500"
+          style={{ background: hl?.bg ?? "#110f17" }}
+        >
+          {/* title bar: window dots, the file as a tab, language */}
+          <div className="flex h-12 items-end gap-3 border-b border-[var(--line)] bg-[var(--panel)] pl-4 pr-2.5">
+            <span className="mb-[18px] flex shrink-0 gap-1.5" aria-hidden="true">
+              <i className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <i className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <i className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+            </span>
+            <label
+              className="editor-tab relative -mb-px flex h-[38px] min-w-0 max-w-[260px] flex-1 cursor-text items-center gap-2 rounded-t-[11px] border-[1.5px] border-b-0 border-[var(--line)] px-3"
+              style={{ background: hl?.bg ?? "#110f17" }}
+            >
+              <span className="editor-tab-line absolute inset-x-3 top-0 h-[2px] rounded-full bg-[var(--ac)]" />
               <FileIcon />
               <input
                 value={store.filename}
                 onChange={(e) => store.set({ filename: e.target.value.slice(0, 80) })}
                 placeholder="solution.cpp"
                 aria-label="Filename"
-                className="field pl-8 font-mono text-[13px]"
+                spellCheck={false}
+                className="min-w-0 flex-1 bg-transparent pl-5 font-mono text-[12.5px] outline-none"
+                style={{ color: hl?.fg ?? "var(--text)" }}
               />
-            </div>
-            <div className="w-[136px] shrink-0">
+            </label>
+            <div className="mb-[9px] ml-auto w-[112px] shrink-0 sm:w-[140px]">
               <Select
+                className="!h-[30px] !rounded-[9px] !py-0 !text-[12px]"
                 ariaLabel="Language"
                 value={store.autoLang ? "auto" : store.lang}
                 onChange={(v) =>
@@ -596,33 +694,33 @@ export default function Studio() {
             </div>
           </div>
 
-          {animating && (
-            <StepTabs
-              count={Math.max(1, store.steps.length)}
-              active={active}
-              playing={playing ? playStep : -1}
-              onSelect={(i) => {
-                setPlaying(false);
-                setActive(i);
-              }}
-              onAdd={addStep}
-              onRemove={removeStep}
-            />
-          )}
+          <CodeEditor
+            value={editorValue}
+            onChange={setEditor}
+            hl={animating ? (hls?.[0] ?? hl) : hl}
+            onCursor={(line, col) => setCursor({ line, col })}
+          />
 
-          <CodeEditor value={editorValue} onChange={setEditor} />
-          <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] px-4 py-2 font-mono text-[11px] text-[var(--faint)]">
-            <span className="truncate">
-              {animating && `step ${active + 1} · `}
+          {/* status bar */}
+          <div className="flex h-8 items-center gap-4 border-t border-[var(--line)] bg-[var(--panel)] px-4 font-mono text-[11px] text-[var(--faint)]">
+            <span className="flex items-center gap-1.5 text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--ac)]" />
+              {LANGUAGES.find((l) => l.id === store.lang)?.label ?? store.lang}
+            </span>
+            <span className="tabular-nums">
+              Ln {Math.min(cursor.line, lineCount)}, Col {cursor.col}
+            </span>
+            <span className="hidden tabular-nums sm:inline">
               {lineCount} lines · {editorValue.length} chars
             </span>
-            <span className="hidden whitespace-nowrap sm:inline">{animating ? "Space plays" : "Tab inserts 4 spaces"}</span>
+            <span className="ml-auto hidden whitespace-nowrap md:inline">
+              {animating ? "Space plays · " : ""}Tab = 4 spaces
+            </span>
           </div>
         </section>
 
-        {/* inspector */}
-        <div className="order-3 border-t border-[var(--line)] lg:min-h-0 lg:border-t-0">
-          <Controls notify={notify} />
+        {/* settings */}
+        <Controls notify={notify} />
         </div>
       </div>
 
@@ -703,7 +801,7 @@ function Player({
   const dur = prep?.duration ?? 0;
   const t = Math.min(time, dur);
   const seg = prep ? segmentAt(prep, t) : null;
-  const label = !seg ? "" : seg.kind === "type" ? "typing" : seg.kind === "morph" ? `step ${seg.from + 1} → ${seg.to + 1}` : `step ${seg.step + 1}`;
+  const label = !seg ? "" : seg.kind === "type" ? "typing…" : "done";
   return (
     <div className="pointer-events-auto flex w-full max-w-[640px] items-center gap-3 rounded-[14px] border-[1.5px] border-[var(--line-2)] bg-[rgba(21,18,29,0.94)] px-2.5 py-2 font-mono text-[11.5px] text-[var(--muted)] shadow-[0_3px_0_0_#000] backdrop-blur">
       <button
@@ -726,16 +824,6 @@ function Player({
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="relative h-5">
-          {/* step markers */}
-          {prep?.segments
-            .filter((s) => s.kind === "hold")
-            .map((s) => (
-              <span
-                key={s.start}
-                className="pointer-events-none absolute top-1/2 h-2 w-[2px] -translate-y-1/2 rounded bg-[var(--line-2)]"
-                style={{ left: `${(s.start / Math.max(0.001, dur)) * 100}%` }}
-              />
-            ))}
           <input
             type="range"
             min={0}
@@ -754,10 +842,7 @@ function Player({
         <div className="flex items-center justify-between">
           <span className={playing ? "text-[var(--ac)]" : ""}>{label}</span>
           <span>
-            <span className="text-[var(--text)] tabular-nums">{t.toFixed(1)}</span> / {dur.toFixed(1)}s ·{" "}
-            <span className="hidden sm:inline">{exportSize} · </span>
-            {prep?.steps.length ?? 0} step{(prep?.steps.length ?? 0) === 1 ? "" : "s"}
-            <span className="sr-only">, on step {step + 1}</span>
+            <span className="text-[var(--text)] tabular-nums">{t.toFixed(1)}</span> / {dur.toFixed(1)}s
           </span>
         </div>
       </div>
@@ -765,89 +850,32 @@ function Player({
   );
 }
 
-/* ---------------------------------------------------------------- step tabs */
-
-function StepTabs({
-  count,
-  active,
-  playing,
-  onSelect,
-  onAdd,
-  onRemove,
-}: {
-  count: number;
-  active: number;
-  playing: number;
-  onSelect: (i: number) => void;
-  onAdd: () => void;
-  onRemove: (i: number) => void;
-}) {
-  return (
-    <div className="border-b border-[var(--line)] px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="tag mr-1 text-[var(--faint)]">Steps</span>
-        {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="group relative">
-            <button
-              type="button"
-              onClick={() => onSelect(i)}
-              aria-pressed={i === active}
-              className={`h-8 min-w-8 rounded-[8px] border-[1.5px] px-2.5 font-mono text-[12px] font-bold transition ${
-                i === active
-                  ? "border-[var(--ac)] bg-[rgba(62,230,138,0.12)] text-[var(--ac)]"
-                  : "border-[var(--line)] bg-[var(--panel-2)] text-[var(--muted)] hover:text-[var(--text)]"
-              } ${i === playing ? "ring-2 ring-[var(--tle)] ring-offset-1 ring-offset-[var(--panel)]" : ""}`}
-            >
-              {i + 1}
-            </button>
-            {count > 1 && i === active && (
-              <button
-                type="button"
-                onClick={() => onRemove(i)}
-                aria-label={`Delete step ${i + 1}`}
-                title="Delete this step"
-                className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[var(--wa)] text-[10px] font-bold leading-none text-[var(--ink)]"
-              >
-                ×
-              </button>
-            )}
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={onAdd}
-          className="h-8 rounded-[8px] border-[1.5px] border-dashed border-[var(--line-2)] px-2.5 text-[12px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac)]"
-          title="Copy this step into a new one after it"
-        >
-          + Step
-        </button>
-      </div>
-      {count === 1 && (
-        <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted)]">
-          Click <span className="font-semibold text-[var(--text)]">+ Step</span>, change the code, and AlgoFrame animates
-          from one version to the next.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function SlidesIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-      <rect x="1.5" y="3.5" width="9" height="9" rx="1.8" />
-      <path d="M12.5 4.5v7M14.5 5.5v5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /* ---------------------------------------------------------------- editor */
 
 /** Textarea with a synced line-number gutter. */
-function CodeEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/**
+ * Code editor with live syntax colours from your theme: a transparent textarea on top of the
+ * highlighted code. Lines that changed since the last highlight show as plain text for a moment.
+ */
+function CodeEditor({
+  value,
+  onChange,
+  hl,
+  onCursor,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  hl: Highlighted | null;
+  onCursor?: (line: number, col: number) => void;
+}) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
-  const lines = value.split("\n").length;
+  const paintRef = useRef<HTMLPreElement>(null);
+  const [cursorLine, setCursorLine] = useState(0);
+  const src = value.split("\n");
+  const lines = src.length;
+  const fg = hl?.fg ?? "#c0caf5";
+  const bg = hl?.bg ?? "#110f17";
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Tab") return;
@@ -858,34 +886,93 @@ function CodeEditor({ value, onChange }: { value: string; onChange: (v: string) 
       if (ref.current) ref.current.selectionStart = ref.current.selectionEnd = a + 4;
     });
   };
+  const trackCursor = () => {
+    const t = ref.current;
+    if (!t) return;
+    const before = t.value.slice(0, t.selectionStart).split("\n");
+    setCursorLine(before.length - 1);
+    onCursor?.(before.length, before[before.length - 1].length + 1);
+  };
 
   return (
-    <div className="relative flex min-h-0 flex-1 bg-[var(--ink-2)]">
+    <div className="relative flex min-h-0 flex-1 transition-colors duration-500" style={{ background: bg }}>
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="w-12 shrink-0 select-none overflow-hidden border-r border-[var(--line)] py-4 pr-3 text-right font-mono text-[12.5px] leading-[21px] text-[var(--faint)]"
+        className="w-12 shrink-0 select-none overflow-hidden border-r py-4 pr-3 text-right font-mono text-[12px] leading-[21px] tabular-nums"
+        style={{ borderColor: `color-mix(in srgb, ${fg} 10%, transparent)` }}
       >
         {Array.from({ length: lines }, (_, i) => (
-          <div key={i}>{i + 1}</div>
+          <div
+            key={i}
+            className="transition-colors"
+            style={i === cursorLine ? { color: "var(--ac)" } : { color: fg, opacity: 0.32 }}
+          >
+            {i + 1}
+          </div>
         ))}
       </div>
-      <textarea
-        ref={ref}
-        value={value}
-        onChange={(e) => onChange(e.target.value.slice(0, 20000))}
-        onKeyDown={onKeyDown}
-        onScroll={(e) => {
-          if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
-        }}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        wrap="off"
-        aria-label="Code"
-        placeholder="Paste your solution here…"
-        className="scroll-thin min-h-0 flex-1 resize-none bg-transparent px-4 py-4 font-mono text-[12.5px] leading-[21px] text-[var(--text)] caret-[var(--ac)] outline-none placeholder:text-[var(--faint)]"
-      />
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        {/* current-line highlight + coloured code, moved with the textarea's scroll */}
+        <pre
+          ref={paintRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 m-0 min-w-full px-4 py-4 font-mono text-[12.5px] leading-[21px]"
+          style={{ color: fg }}
+        >
+          <span
+            className="absolute inset-x-0 h-[21px] transition-transform duration-100"
+            style={{ transform: `translateY(${16 + cursorLine * 21}px)`, top: 0, background: `color-mix(in srgb, ${fg} 6%, transparent)` }}
+          />
+          {src.map((line, i) => {
+            const toks = hl?.lines[i];
+            const same = toks && toks.map((t) => t.content).join("") === line;
+            return (
+              <div key={i} className="relative h-[21px] whitespace-pre">
+                {same && toks!.length
+                  ? toks!.map((t, k) => (
+                      <span
+                        key={k}
+                        style={{
+                          color: t.color,
+                          fontStyle: t.fontStyle && t.fontStyle & 1 ? "italic" : undefined,
+                          fontWeight: t.fontStyle && t.fontStyle & 2 ? 700 : undefined,
+                        }}
+                      >
+                        {t.content}
+                      </span>
+                    ))
+                  : line || " "}
+              </div>
+            );
+          })}
+        </pre>
+        <textarea
+          ref={ref}
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value.slice(0, 20000));
+            trackCursor();
+          }}
+          onKeyDown={onKeyDown}
+          onKeyUp={trackCursor}
+          onClick={trackCursor}
+          onSelect={trackCursor}
+          onScroll={(e) => {
+            const t = e.currentTarget;
+            if (gutterRef.current) gutterRef.current.scrollTop = t.scrollTop;
+            if (paintRef.current) paintRef.current.style.transform = `translate(${-t.scrollLeft}px, ${-t.scrollTop}px)`;
+          }}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          wrap="off"
+          aria-label="Code"
+          placeholder="Paste your solution here…"
+          className="editor-input scroll-thin relative h-full w-full resize-none bg-transparent px-4 py-4 font-mono text-[12.5px] leading-[21px] text-transparent caret-[var(--ac)] outline-none"
+          style={{ ["--ph" as string]: `color-mix(in srgb, ${fg} 40%, transparent)` }}
+        />
+      </div>
     </div>
   );
 }
@@ -930,6 +1017,226 @@ function LinkIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
       <path d="M6.5 9.5l3-3M7 4.5l1-1a3 3 0 0 1 4.2 4.2l-1 1M9 11.5l-1 1a3 3 0 0 1-4.2-4.2l1-1" />
+    </svg>
+  );
+}
+
+/* ---------------------------------------------------------------- top bar pieces */
+
+/** Image / Animate switch with a sliding pill. */
+function ModeSwitch({ value, onChange, compact }: { value: Mode; onChange: (m: Mode) => void; compact?: boolean }) {
+  const i = value === "image" ? 0 : 1;
+  return (
+    <div role="radiogroup" aria-label="Mode" className={`relative grid ${compact ? "w-[176px]" : "w-[236px]"} grid-cols-2 rounded-full border border-[var(--line-2)] bg-[var(--ink-2)] p-1`}>
+      <span
+        className="absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-[var(--text)] shadow-[0_4px_14px_-4px_rgba(243,239,249,0.5)] transition-transform duration-300 ease-out"
+        style={{ transform: `translateX(${i * 100}%)`, left: 4 }}
+      />
+      {MODES.map((m, k) => (
+        <button
+          key={m.value}
+          type="button"
+          role="radio"
+          aria-checked={value === m.value}
+          onClick={() => onChange(m.value)}
+          className={`relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors ${
+            i === k ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--text)]"
+          }`}
+        >
+          {m.value === "image" ? <ImageIcon /> : <PlayIcon />}
+          {m.value === "image" ? "Image" : "Animate"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One Export button, with a menu for the scale and the other formats. */
+function ExportMenu({
+  animating,
+  scale,
+  setScale,
+  disabled,
+  primaryLabel,
+  onPrimary,
+  items,
+}: {
+  animating: boolean;
+  scale: Scale;
+  setScale: (s: Scale) => void;
+  disabled: boolean;
+  primaryLabel: string;
+  onPrimary: () => void;
+  items: { label: string; hint: string; onClick: () => void }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative flex">
+      <button
+        type="button"
+        className="btn btn-ac btn-shine h-10 rounded-r-none pr-3"
+        onClick={onPrimary}
+        disabled={disabled}
+        title={`${primaryLabel} (Ctrl/Cmd + S)`}
+      >
+        <DownloadIcon /> <span className="hidden sm:inline">{primaryLabel}</span>
+        <span className="rounded-[5px] bg-[rgba(11,10,15,0.15)] px-1.5 py-0.5 font-mono text-[11px]">{scale}x</span>
+      </button>
+      <button
+        type="button"
+        className="btn btn-ac h-10 rounded-l-none border-l-[rgba(11,10,15,0.25)] px-2"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="More export options"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div role="menu" className="menu-in card absolute right-0 top-[calc(100%+10px)] z-40 w-[268px] p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]">
+          <p className="pix px-2 pb-2 pt-1 text-[10.5px] uppercase tracking-[0.08em] text-[var(--faint)]">Size</p>
+          <div className="mb-2 grid grid-cols-3 gap-1 px-1">
+            {([1, 2, 4] as Scale[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setScale(v)}
+                className={`h-9 rounded-[9px] font-mono text-[13px] font-bold transition ${
+                  scale === v ? "bg-[var(--text)] text-[var(--ink)]" : "bg-[var(--panel-2)] text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {v}x
+              </button>
+            ))}
+          </div>
+          <p className="pix border-t border-[var(--line)] px-2 pb-1.5 pt-3 text-[10.5px] uppercase tracking-[0.08em] text-[var(--faint)]">
+            {animating ? "Other format" : "More"}
+          </p>
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              disabled={disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onClick();
+              }}
+              className="flex w-full items-center justify-between rounded-[9px] px-2.5 py-2 text-left text-[13.5px] font-semibold text-[var(--text)] transition hover:bg-[var(--panel-2)] disabled:opacity-40"
+            >
+              {it.label}
+              <span className="text-[11.5px] font-normal text-[var(--faint)]">{it.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ImageIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m21 16-5-5-9 9" />
+    </svg>
+  );
+}
+function PlayIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+    </svg>
+  );
+}
+function FramesIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="8" height="8" rx="2" />
+      <rect x="13" y="3" width="8" height="8" rx="2" />
+      <rect x="3" y="13" width="8" height="8" rx="2" />
+      <rect x="13" y="13" width="8" height="8" rx="2" />
+    </svg>
+  );
+}
+
+/* ---------------------------------------------------------------- celebration */
+
+// Pixel confetti: fixed directions so every burst looks the same (no random flicker on re-render).
+const CONFETTI = Array.from({ length: 44 }, (_, i) => {
+  const a = (i / 44) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.35;
+  const d = 150 + ((i * 37) % 110);
+  const colors = ["#3ee68a", "#8f6dff", "#ff9a3c", "#59c9ff", "#ffd84a", "#ff5c7a"];
+  return {
+    dx: Math.cos(a) * d,
+    dy: Math.sin(a) * d * 0.75 - 30,
+    r: ((i * 53) % 360) - 180,
+    size: 6 + (i % 3) * 3,
+    color: colors[i % colors.length],
+    delay: (i % 6) * 18,
+  };
+});
+
+/** "ACCEPTED" verdict stamp with a burst of pixel confetti. Shown once, then fades away. */
+function Accepted({ label }: { label: string }) {
+  return (
+    <div className="accepted pointer-events-none absolute inset-0 z-20 grid place-items-center" aria-hidden="true">
+      <div className="relative">
+        {CONFETTI.map((c, i) => (
+          <i
+            key={i}
+            className="confetti absolute left-1/2 top-1/2"
+            style={
+              {
+                width: c.size,
+                height: c.size,
+                background: c.color,
+                ["--dx" as string]: `${c.dx}px`,
+                ["--dy" as string]: `${c.dy}px`,
+                ["--r" as string]: `${c.r}deg`,
+                animationDelay: `${c.delay}ms`,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+        <div className="accepted-stamp flex flex-col items-center gap-2 rounded-[20px] border-2 border-[var(--ac)] bg-[rgba(11,10,15,0.82)] px-8 py-5 shadow-[0_0_60px_-10px_var(--ac)] backdrop-blur-md">
+          <span className="display text-[44px] leading-none text-[var(--ac)] [text-shadow:0_0_24px_rgba(62,230,138,0.6)]">Accepted</span>
+          <span className="pix text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">✓ {label}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </svg>
+  );
+}
+function ShrinkIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
     </svg>
   );
 }

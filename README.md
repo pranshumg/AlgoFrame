@@ -2,21 +2,31 @@
 
 Turn code into images, built for people who share algorithms. Free, and everything runs in your browser: your code is never uploaded.
 
-- `/` is the landing page, with a live demo that uses the real renderer to type out solutions.
-- `/studio` is the editor where you make and export images.
+- `/` is the landing page.
+- `/studio` is the editor where you make and export images and videos.
+- `/frames` is the gallery of every frame, drawn live.
+- `/scenes` is the gallery of live scene backgrounds.
 
-**Phase 1 (v0.1) includes:**
+**What it can do:**
 
 - Syntax highlighting with Shiki for 24 languages (picked automatically from the filename)
 - 24 themes and 8 code fonts
-- Gradient, solid colour, image or transparent backgrounds
-- Padding and width presets, window controls, line numbers
+- 27 frames in five styles (Clean, Glow, Device, Bold, Retro), including MacBook, Mac, iPhone, Android and a gaming laptop
+- iPhone and Android frames make a tall 9:16 image for stories and reels
+- Glass effect: blur the background through any frame (device frames frost just the screen)
+- Backgrounds: 16 gradients, 16 live scenes drawn in code, a solid colour, or transparent
+- Live scenes move in the preview and loop seamlessly in GIF and MP4 exports
+- Animate mode: the code types itself out, exported as MP4 or GIF
+- Padding and width presets, line numbers, highlighted lines
 - Auto-fit: shrinks the text to fit the width you pick, and wraps very long lines at word boundaries
-- Watermark with your handle
-- Export as PNG (1x, 2x, 4x) or SVG, or copy the image to the clipboard
+- Codeforces / LeetCode problem card on top of the code
+- Watermark with your handle, as a glass badge in any corner
+- Export as PNG (1x, 2x, 4x) or SVG, copy the image, or make a carousel
 - Share links: the URL holds the code and settings, so anyone who opens it sees the same image
 - Presets: save a style and reuse it in one click (stored in your browser)
 - Keyboard shortcuts: Ctrl/Cmd + S exports a PNG, Ctrl/Cmd + Shift + C copies the image
+
+AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.
 
 ## Run it on your computer
 
@@ -53,6 +63,8 @@ Every push to `main` redeploys the site, and every other branch gets its own pre
 | `src/lib/highlight.ts` | Loads Shiki once and turns code into coloured tokens. Themes and languages load only when first used. |
 | `src/lib/store.ts` | App state (Zustand), share-link encoding (lz-string) and presets (localStorage). |
 | `src/lib/options.ts` | Lists of themes, languages, fonts, gradients and width presets. |
+| `src/lib/frames.ts` | Every frame design, drawn as shapes for both canvas and SVG. |
+| `src/lib/scenes.ts` | The live scene backgrounds, drawn in code. |
 | `src/lib/fonts.ts` | Waits for web fonts before drawing, so the Canvas never uses a fallback font. |
 | `src/components/landing/Landing.tsx` | The landing page: hero, feature "problem set", how it works, call to action. |
 | `src/components/landing/HeroDemo.tsx` | The hero's live demo: types out real solutions with the real renderer. |

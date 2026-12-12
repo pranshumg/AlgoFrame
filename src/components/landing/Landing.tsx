@@ -1,12 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "../Logo";
-import HeroBackdrop from "./HeroBackdrop";
-import HeroDemo from "./HeroDemo";
 import HeroWordmark from "./HeroWordmark";
+import FramesRing from "./FramesRing";
+import HeroFan from "./HeroFan";
+import HeroParticles from "./HeroParticles";
+import ScenesWall from "./ScenesWall";
+import { CountUp, Magnetic, RotatingWord, ScrollTrack, Spotlight } from "./Fx";
 import Reveal from "./Reveal";
+import { FRAMES } from "@/lib/frames";
+import { SCENES } from "@/lib/scenes";
+import { FONTS, THEMES } from "@/lib/options";
 
-const WRAP = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
+export const WRAP = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
 
 export default function Landing() {
   return (
@@ -14,7 +20,8 @@ export default function Landing() {
       <Nav />
       <Hero />
       <Marquee />
-      <LiveDemo />
+      <FramesSection />
+      <ScenesSection />
       <ProblemSet />
       <HowItWorks />
       <FinalCta />
@@ -25,7 +32,8 @@ export default function Landing() {
 
 /* ---------------------------------------------------------------- nav */
 
-function Nav() {
+/** Site navbar. Links point at the home page sections, so it works on every page. */
+export function Nav({ active }: { active?: "frames" | "scenes" }) {
   // Same type as piixpal's navbar: Bricolage Grotesque for the logo, links and button,
   // and the Silkscreen pixel font for the tiny badge.
   const link =
@@ -35,19 +43,31 @@ function Nav() {
       <div className={`${WRAP} flex h-[72px] items-center sm:h-[84px] justify-between gap-4`}>
         <Logo size="clamp(21px, 1.2vw + 14px, 27px)" mark={40} markClass="h-[34px] w-[34px] sm:h-10 sm:w-10" />
         <nav className="hidden items-center gap-1 lg:flex xl:gap-2">
-          <a href="#problems" className={link}>
+          <a href="/#problems" className={link}>
             Features
           </a>
-          <a href="#demo" className={`${link} inline-flex items-center gap-1.5`}>
-            Demo
-            <b className="pix rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
+          <Link
+            href="/frames"
+            className={`${link} inline-flex items-center gap-1.5 ${active === "frames" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
+          >
+            Frames
+            <b className="pix rounded-[4px] bg-[var(--violet)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-white">
+              new
+            </b>
+          </Link>
+          <Link
+            href="/scenes"
+            className={`${link} inline-flex items-center gap-1.5 ${active === "scenes" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
+          >
+            Scenes
+            <b className="pix flex items-center gap-1 rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
               live
             </b>
-          </a>
-          <a href="#how" className={link}>
+          </Link>
+          <a href="/#how" className={link}>
             How it works
           </a>
-          <a href="#roadmap" className={link}>
+          <a href="/#roadmap" className={link}>
             Roadmap
           </a>
         </nav>
@@ -63,55 +83,89 @@ function Nav() {
 
 function Hero() {
   return (
-    <section className="graph-paper relative isolate flex min-h-[calc(100svh-72px)] sm:min-h-[calc(100svh-84px)] flex-col overflow-hidden border-b border-[var(--line)]">
-      <HeroBackdrop />
-      {/* soft glows behind the wordmark */}
-      <div className="glow-ac pointer-events-none absolute left-1/2 top-[30%] -z-10 h-[520px] w-[1000px] -translate-x-1/2 -translate-y-1/2 opacity-70" />
-      <div className="glow-violet pointer-events-none absolute left-[15%] top-[10%] -z-10 h-[420px] w-[420px] opacity-60" />
+    <section className="hero2 relative isolate overflow-hidden border-b border-[var(--line)]">
+      {/* background: aurora light, a perspective grid floor and fine grain */}
+      <div className="hero2-aurora" aria-hidden="true">
+        <span className="hero2-blob hero2-blob-a" />
+        <span className="hero2-blob hero2-blob-b" />
+        <span className="hero2-blob hero2-blob-c" />
+      </div>
+      <div className="hero2-floor" aria-hidden="true" />
+      <HeroParticles />
+      <div className="hero2-spot" aria-hidden="true" />
 
-      <div className={`${WRAP} relative z-10 flex flex-1 flex-col items-center justify-center py-14 text-center sm:pb-24`}>
+      <div className={`${WRAP} relative z-10 flex flex-col items-center pt-20 text-center sm:pt-28`}>
+        <Reveal>
+          <Link href="/scenes" className="hero2-pill group">
+            <span className="pix rounded-[5px] bg-[var(--ac)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink)]">new</span>
+            <span>
+              {SCENES.length} live scenes &amp; {FRAMES.length} frames
+            </span>
+            <span className="text-[var(--muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--text)]">→</span>
+          </Link>
+        </Reveal>
+
         <h1 className="sr-only">AlgoFrame</h1>
-        <div className="w-full max-w-[1120px]">
+        <div className="mt-10 w-full max-w-[1120px]">
           <HeroWordmark />
         </div>
 
         <Reveal delay={500}>
-          <p className="display mt-6 text-[26px] sm:mt-7 sm:text-[38px]">
+          <p className="display mt-7 text-[28px] sm:text-[42px]">
             Make your code look <span className="verdict-word">Accepted.</span>
           </p>
         </Reveal>
 
         <Reveal delay={620}>
-          <p className="mx-auto mt-6 max-w-[40rem] text-[17px] leading-relaxed text-[var(--muted)]">
-            Turn your solutions into crisp, shareable images for LinkedIn, X and your blog. 24 themes, export up to
-            4x, and links that reopen the exact image. Free, and your code never leaves your browser.
+          <p className="mx-auto mt-5 max-w-[40rem] text-[18px] leading-relaxed text-[var(--muted)]">
+            Crisp images and videos of your solutions, ready for{" "}
+            <RotatingWord
+              words={["LinkedIn.", "X.", "your blog.", "Codeforces.", "Discord.", "your portfolio."]}
+              className="font-semibold text-[var(--text)]"
+            />
+            <br className="hidden sm:block" /> Free, no sign-up, and your code never leaves your browser.
           </p>
         </Reveal>
 
         <Reveal delay={740}>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/studio" className="btn btn-ac btn-lg">
-              Frame your code <Arrow />
-            </Link>
-            <a href="#demo" className="btn btn-lg">
-              Watch it render
-            </a>
+            <Magnetic>
+              <Link href="/studio" className="btn btn-ac btn-lg btn-shine">
+                Frame your code <Arrow />
+              </Link>
+            </Magnetic>
+            <Magnetic>
+              <Link href="/frames" className="btn btn-lg">
+                Browse frames
+              </Link>
+            </Magnetic>
           </div>
+        </Reveal>
+
+        <Reveal delay={860}>
+          <dl className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13.5px] text-[var(--muted)]">
+            {[
+              { n: FRAMES.length, l: "frames" },
+              { n: SCENES.length, l: "live scenes" },
+              { n: THEMES.length, l: "themes" },
+              { n: 4, l: "export", s: "x" },
+            ].map((x, i) => (
+              <div key={x.l} className="flex items-center gap-2">
+                {i > 0 && <span className="mr-4 hidden h-1 w-1 rounded-full bg-[var(--line-2)] sm:block" />}
+                <dt className="font-mono font-bold text-[var(--text)]">
+                  <CountUp to={x.n} suffix={x.s ?? ""} />
+                </dt>
+                <dd>{x.l}</dd>
+              </div>
+            ))}
+          </dl>
         </Reveal>
       </div>
 
-      {/* scroll cue */}
-      <a
-        href="#demo"
-        aria-label="Scroll to the live demo"
-        className="group absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--faint)] transition hover:text-[var(--text)] sm:flex"
-      >
-        scroll
-        <span className="grid h-8 w-5 justify-center rounded-full border-[1.5px] border-current pt-1.5">
-          <span className="scroll-dot h-1.5 w-1 rounded-full bg-[var(--ac)]" />
-        </span>
-      </a>
-
+      {/* product shot */}
+      <Reveal delay={950} className="relative z-10 mt-14 px-5 sm:mt-16">
+        <HeroFan />
+      </Reveal>
     </section>
   );
 }
@@ -136,29 +190,6 @@ function SectionHeader({ eyebrow, title, sub }: { eyebrow: string; title: ReactN
         </Reveal>
       )}
     </div>
-  );
-}
-
-/* ---------------------------------------------------------------- live demo */
-
-function LiveDemo() {
-  return (
-    <section id="demo" className="graph-paper scroll-mt-16 border-b border-[var(--line)] py-24">
-      <div className={WRAP}>
-        <SectionHeader
-          eyebrow="Live render · not a video"
-          title={
-            <>
-              Watch it <span className="text-[var(--ac)]">render.</span>
-            </>
-          }
-          sub="This is the same renderer the studio uses, typing out real solutions in different themes. Click a file to switch."
-        />
-        <Reveal delay={180} className="mx-auto mt-14 max-w-[860px]">
-          <HeroDemo />
-        </Reveal>
-      </div>
-    </section>
   );
 }
 
@@ -188,8 +219,8 @@ const ICONS = {
 const TICKER: { text: string; badge: Badge; soon?: boolean }[] = [
   { text: "paste code, get a poster", badge: { icon: ICONS.frame, color: "#3ee68a" } },
   { text: "watch it type itself out", badge: { icon: ICONS.prompt, color: "#2fd6d0" } },
-  { text: "brute force morphs into optimal", badge: { icon: ICONS.play, color: "#ff5c7a" } },
-  { text: "24 themes, zero setup", badge: { icon: ICONS.drop, color: "#b06bff" } },
+  { text: "export it as mp4 or gif", badge: { icon: ICONS.play, color: "#ff5c7a" } },
+  { text: `${THEMES.length} themes, zero setup`, badge: { icon: ICONS.drop, color: "#b06bff" } },
   { text: "crisp at 4x", badge: { icon: ICONS.zoom, color: "#5b8dff" } },
   { text: "point at the trick line", badge: { icon: ICONS.cursor, color: "#ffd84d" } },
   { text: "long solutions become carousels", badge: { icon: ICONS.cards, color: "#ff9a3c" } },
@@ -263,6 +294,65 @@ function Marquee() {
   );
 }
 
+/* ---------------------------------------------------------------- frames ring */
+
+function FramesSection() {
+  return (
+    <section id="frames" className="relative scroll-mt-16 overflow-hidden border-b border-[var(--line)] py-24">
+      <div className="glow-violet pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[620px] w-[1100px] -translate-x-1/2 -translate-y-1/2 opacity-70" />
+      <div className={WRAP}>
+        <SectionHeader
+          eyebrow={`${FRAMES.length} frames · drag to spin`}
+          title={
+            <>
+              Not just a window.
+              <br />
+              <span className="shine-text">A whole wardrobe.</span>
+            </>
+          }
+          sub="Laptops, terminals, comics, tickets, glass, pixel art. Every frame is drawn live with your theme and font."
+        />
+      </div>
+      <Reveal delay={150} className="mt-10">
+        <FramesRing />
+      </Reveal>
+      <Reveal delay={200} className="mt-4 flex justify-center">
+        <Link href="/frames" className="btn btn-lg">
+          See all {FRAMES.length} frames <Arrow />
+        </Link>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- scenes wall */
+
+function ScenesSection() {
+  return (
+    <section id="scenes" className="graph-paper relative scroll-mt-16 overflow-hidden border-b border-[var(--line)] py-24">
+      <div className={WRAP}>
+        <SectionHeader
+          eyebrow={`${SCENES.length} live scenes · hover to play`}
+          title={
+            <>
+              Backgrounds that <span className="verdict-word">move.</span>
+            </>
+          }
+          sub="Warp speed, neon cities, thunderstorms, wormholes. Drawn in code, looping perfectly in your GIFs and videos."
+        />
+      </div>
+      <Reveal delay={150} className="mt-14">
+        <ScenesWall />
+      </Reveal>
+      <Reveal delay={200} className="mt-10 flex justify-center">
+        <Link href="/scenes" className="btn btn-lg">
+          See all {SCENES.length} scenes <Arrow />
+        </Link>
+      </Reveal>
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- problem set */
 
 type Problem = {
@@ -303,7 +393,7 @@ const PROBLEMS: Problem[] = [
   {
     id: "B",
     rating: 1000,
-    title: "24 themes, 8 fonts",
+    title: `${THEMES.length} themes, ${FONTS.length} fonts`,
     body: "Tokyo Night, Dracula, Catppuccin, Gruvbox and more, with JetBrains Mono, Fira Code and friends. Highlighting by Shiki, the engine VS Code uses.",
     tags: ["shiki", "themes", "fonts"],
     status: "ac",
@@ -322,8 +412,8 @@ const PROBLEMS: Problem[] = [
     id: "D",
     rating: 1400,
     title: "Animated code",
-    body: "Type out your solution, or morph brute force into the optimised version. Export as MP4 or GIF.",
-    tags: ["mp4", "gif", "morph"],
+    body: "Watch your solution type itself out, line by line, with a blinking cursor. Export as MP4 or GIF.",
+    tags: ["mp4", "gif", "typing"],
     status: "ac",
     art: <ArtAnimate />,
   },
@@ -354,36 +444,62 @@ const PROBLEMS: Problem[] = [
     status: "ac",
     art: <ArtCard />,
   },
+  {
+    id: "H",
+    rating: 2400,
+    title: `${FRAMES.length} frames`,
+    body: "MacBook, iPhone, Android, gaming laptop, terminal, comic, glass and more. Pick one and the whole image changes character.",
+    tags: ["devices", "retro", "bold"],
+    status: "ac",
+    art: <ArtFrames />,
+  },
+  {
+    id: "I",
+    rating: 2600,
+    title: "Live scenes",
+    body: `${SCENES.length} animated backgrounds drawn in code. They move in the preview and loop seamlessly in GIF and MP4.`,
+    tags: ["animated", "loops"],
+    status: "ac",
+    art: <ArtScenes />,
+  },
+  {
+    id: "J",
+    rating: 2900,
+    title: "Frosted glass",
+    body: "Blur the background through any frame, from a light frost to deep glass. Device frames frost just the screen.",
+    tags: ["blur", "glass"],
+    status: "ac",
+    art: <ArtGlass />,
+  },
 ];
+
+/** Bigger tiles in the bento grid. */
+const WIDE = new Set(["D", "I"]);
 
 function ProblemSet() {
   return (
-    <section id="problems" className="border-b border-[var(--line)] py-24">
+    <section id="problems" className="relative scroll-mt-16 border-b border-[var(--line)] py-24">
       <div className={WRAP}>
         <SectionHeader
-          eyebrow="The problem set · 7 problems · 7 solved"
+          eyebrow={`The problem set · ${PROBLEMS.length} problems · ${PROBLEMS.length} solved`}
           title={
             <>
               Every feature is a problem.
               <br />
-              <span className="text-[var(--muted)]">We&apos;re solving them in order.</span>
+              <span className="text-[var(--muted)]">All of them</span> <span className="shine-text">Accepted.</span>
             </>
           }
           sub="Ratings are how hard each one was to build. Every one of them is live in the studio today."
         />
 
-        <div id="roadmap" className="mt-14 flex scroll-mt-24 flex-wrap justify-center gap-5">
+        <Spotlight className="mt-14 grid scroll-mt-24 grid-flow-dense grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <span id="roadmap" className="sr-only" />
           {PROBLEMS.map((p, i) => (
-            <Reveal
-              key={p.id}
-              delay={(i % 4) * 70}
-              as="div"
-              className="w-full sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
-            >
+            <Reveal key={p.id} delay={(i % 4) * 70} as="div" className={WIDE.has(p.id) ? "sm:col-span-2" : ""}>
               <ProblemCard p={p} />
             </Reveal>
           ))}
-        </div>
+        </Spotlight>
       </div>
     </section>
   );
@@ -392,7 +508,7 @@ function ProblemSet() {
 function ProblemCard({ p }: { p: Problem }) {
   const color = RATING_COLOR(p.rating);
   return (
-    <article className="card group flex h-full flex-col overflow-hidden transition duration-300 hover:-translate-y-1 hover:border-[var(--muted)]">
+    <article className="spot-card card group relative flex h-full flex-col overflow-hidden transition duration-300 hover:-translate-y-1.5">
       <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
         <span className="tag text-[var(--muted)]">
           Problem <span className="text-[var(--text)]">{p.id}</span>
@@ -569,41 +685,93 @@ function ArtCard() {
   );
 }
 
+function ArtFrames() {
+  const looks = [
+    "rounded-[10px] border-[#3a3a4a] bg-[#0e0e12]",
+    "rounded-[4px] border-[#ffd84a] bg-[#1a1b26] shadow-[4px_4px_0_0_#ff5c7a]",
+    "rounded-[14px] border-white/30 bg-white/10 backdrop-blur",
+  ];
+  return (
+    <div className="relative h-[92px] w-[170px]">
+      {looks.map((c, i) => (
+        <div
+          key={i}
+          className={`art-fan absolute left-1/2 top-1/2 h-[64px] w-[104px] border-[1.5px] p-2 ${c}`}
+          style={{ ["--i" as string]: i - 1 }}
+        >
+          <div className="mb-1.5 flex gap-1">
+            <i className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" />
+            <i className="h-1.5 w-1.5 rounded-full bg-[#febc2e]" />
+            <i className="h-1.5 w-1.5 rounded-full bg-[#28c840]" />
+          </div>
+          <Bar w={56} c="#bb9af7" />
+          <div className="mt-1 pl-2">
+            <Bar w={40} c="#7aa2f7" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ArtScenes() {
+  return (
+    <div className="art-warp relative h-[104px] w-[min(100%,320px)] overflow-hidden rounded-[12px] border border-[var(--line-2)] bg-[#03040c]">
+      {Array.from({ length: 28 }, (_, i) => (
+        <span
+          key={i}
+          className="art-streak"
+          style={{ ["--a" as string]: `${(i * 137.5) % 360}deg`, animationDelay: `${-(i * 0.173) % 1.6}s` }}
+        />
+      ))}
+      <div className="absolute left-1/2 top-1/2 w-[46%] -translate-x-1/2 -translate-y-1/2 rounded-[8px] border border-white/10 bg-[#14121c]/90 p-2">
+        <div className="mb-1.5 flex gap-1">
+          <i className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" />
+          <i className="h-1.5 w-1.5 rounded-full bg-[#febc2e]" />
+          <i className="h-1.5 w-1.5 rounded-full bg-[#28c840]" />
+        </div>
+        <Bar w={60} c="#bb9af7" />
+      </div>
+    </div>
+  );
+}
+
+function ArtGlass() {
+  return (
+    <div className="relative h-[96px] w-[170px]">
+      <span className="art-blob absolute left-4 top-3 h-14 w-14 rounded-full bg-[#ff5c7a]" />
+      <span className="art-blob absolute right-5 top-8 h-12 w-12 rounded-full bg-[#59c9ff]" style={{ animationDelay: "-2s" }} />
+      <span className="art-blob absolute left-16 bottom-1 h-10 w-10 rounded-full bg-[#3ee68a]" style={{ animationDelay: "-4s" }} />
+      <div className="absolute inset-x-4 inset-y-3 rounded-[12px] border border-white/30 bg-white/10 p-2.5 backdrop-blur-md">
+        <Bar w={70} c="rgba(255,255,255,0.85)" />
+        <div className="mt-1.5 pl-3">
+          <Bar w={50} c="rgba(255,255,255,0.6)" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- how it works */
 
 function HowItWorks() {
   const steps = [
     { n: "01", t: "Paste", d: "Drop in your solution. The language is picked from the filename." },
-    { n: "02", t: "Style", d: "Choose a theme, font and background. Save it as a preset for next time." },
-    { n: "03", t: "Ship", d: "Export a 2x PNG, copy it to your clipboard, or share a link." },
+    { n: "02", t: "Style", d: "Pick a frame, a theme and a live scene. Save it as a preset for next time." },
+    { n: "03", t: "Ship", d: "Export PNG, SVG, GIF or MP4, copy it, or share a link that reopens it." },
   ];
   return (
-    <section id="how" className="graph-paper scroll-mt-16 border-b border-[var(--line)] py-24">
+    <section id="how" className="relative scroll-mt-16 border-b border-[var(--line)] py-24">
       <div className={WRAP}>
         <SectionHeader
-          eyebrow="How it works"
+          eyebrow="How it works · under a minute"
           title={
             <>
               Paste. Style. <span className="text-[var(--ac)]">Ship.</span>
             </>
           }
         />
-        <ol className="mt-14 grid gap-5 md:grid-cols-3">
-          {steps.map((s, i) => (
-            <Reveal key={s.n} as="li" delay={i * 90}>
-              <div className="card relative h-full p-6 text-center">
-                <span className="display text-[64px] leading-none text-[var(--panel-3)]">{s.n}</span>
-                <h3 className="mt-4 text-xl font-bold">{s.t}</h3>
-                <p className="mx-auto mt-2 max-w-[18rem] text-[15px] leading-relaxed text-[var(--muted)]">{s.d}</p>
-                {i < 2 && (
-                  <span className="absolute -right-4 top-1/2 z-10 hidden -translate-y-1/2 font-mono text-xl text-[var(--ac)] md:block">
-                    →
-                  </span>
-                )}
-              </div>
-            </Reveal>
-          ))}
-        </ol>
+        <ScrollTrack steps={steps} />
       </div>
     </section>
   );
@@ -613,22 +781,40 @@ function HowItWorks() {
 
 function FinalCta() {
   return (
-    <section className="py-24">
+    <section className="relative overflow-hidden py-28">
       <div className={WRAP}>
         <Reveal>
-          <div className="card relative overflow-hidden px-6 py-16 text-center sm:px-12">
-            <div className="glow-ac pointer-events-none absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 -translate-y-1/2" />
-            <p className="eyebrow relative">Verdict pending</p>
-            <h2 className="display relative mt-5 text-[38px] sm:text-[60px]">
-              Submit your <span className="verdict-word">code.</span>
-            </h2>
-            <p className="relative mx-auto mt-6 max-w-[32rem] text-lg text-[var(--muted)]">
-              No sign-up, no limits, no uploads. Open the studio and make your first frame in under a minute.
-            </p>
-            <div className="relative mt-9 flex justify-center">
-              <Link href="/studio" className="btn btn-ac btn-lg">
-                Open the studio <Arrow />
-              </Link>
+          <div className="deck relative rounded-[30px]">
+            <div className="cta-inner relative overflow-hidden rounded-[29px] px-6 py-20 text-center sm:px-12">
+              <div className="cta-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+              <div className="glow-ac pointer-events-none absolute left-1/2 top-0 h-[480px] w-[820px] -translate-x-1/2 -translate-y-1/2" />
+              {/* floating code chips */}
+              {[
+                { t: "dp[i] = max(dp[i], dp[j] + 1);", c: "left-[4%] top-[18%]", d: "0s" },
+                { t: "while (lo < hi)", c: "right-[6%] top-[14%]", d: "-2s" },
+                { t: "return ans;", c: "left-[9%] bottom-[16%]", d: "-4s" },
+                { t: "for (auto [v, w] : g[u])", c: "right-[5%] bottom-[20%]", d: "-1s" },
+              ].map((x) => (
+                <span key={x.t} className={`cta-chip absolute hidden font-mono text-[12px] lg:block ${x.c}`} style={{ animationDelay: x.d }}>
+                  {x.t}
+                </span>
+              ))}
+              <p className="eyebrow relative">
+                <span className="blink text-[var(--tle)]">●</span> Verdict pending
+              </p>
+              <h2 className="display relative mt-6 text-[44px] leading-[0.95] sm:text-[76px]">
+                Submit your <span className="verdict-word cta-stamp">code.</span>
+              </h2>
+              <p className="relative mx-auto mt-7 max-w-[32rem] text-lg text-[var(--muted)]">
+                No sign-up, no limits, no uploads. Open the studio and make your first frame in under a minute.
+              </p>
+              <div className="relative mt-10 flex justify-center">
+                <Magnetic>
+                  <Link href="/studio" className="btn btn-ac btn-lg btn-shine">
+                    Open the studio <Arrow />
+                  </Link>
+                </Magnetic>
+              </div>
             </div>
           </div>
         </Reveal>
@@ -637,7 +823,7 @@ function FinalCta() {
   );
 }
 
-function Footer() {
+export function Footer() {
   return (
     <footer className="border-t border-[var(--line)] py-10">
       <div className={`${WRAP} flex flex-col items-center gap-4 text-center md:flex-row md:justify-between md:text-left`}>
@@ -645,13 +831,17 @@ function Footer() {
         <p className="text-sm text-[var(--muted)]">Built for everyone who has ever stared at TLE at 2 a.m.</p>
         <p className="tag text-[var(--faint)]">Your code never leaves your browser</p>
       </div>
+      <p className={`${WRAP} mt-6 text-center text-[11.5px] leading-relaxed text-[var(--faint)] md:text-left`}>
+        AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.;
+        Android is a trademark of Google LLC.
+      </p>
     </footer>
   );
 }
 
 /* ---------------------------------------------------------------- icons */
 
-function Arrow() {
+export function Arrow() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 8h10M9 4l4 4-4 4" />
