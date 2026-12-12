@@ -5,8 +5,9 @@ import HeroWordmark from "./HeroWordmark";
 import FramesRing from "./FramesRing";
 import HeroFan from "./HeroFan";
 import HeroParticles from "./HeroParticles";
+import { GithubStarButton } from "./GithubPill";
 import ScenesWall from "./ScenesWall";
-import { CountUp, Magnetic, RotatingWord, ScrollTrack, Spotlight } from "./Fx";
+import { CountUp, Magnetic, RotatingWord, ScrollTrack, Spotlight, VerdictStamp } from "./Fx";
 import Reveal from "./Reveal";
 import { FRAMES } from "@/lib/frames";
 import { SCENES } from "@/lib/scenes";
@@ -37,43 +38,44 @@ export function Nav({ active }: { active?: "frames" | "scenes" }) {
   // Same type as piixpal's navbar: Bricolage Grotesque for the logo, links and button,
   // and the Silkscreen pixel font for the tiny badge.
   const link =
-    "whitespace-nowrap rounded-[10px] px-3 py-2.5 text-[15.5px] xl:px-4 font-[550] text-[#cdc6da] transition hover:bg-[var(--panel-2)] hover:text-[var(--text)]";
+    "whitespace-nowrap rounded-[10px] px-3 py-2 text-[15px] xl:px-4 font-[550] text-[#cdc6da] transition hover:bg-[var(--panel-2)] hover:text-[var(--text)]";
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[rgba(11,10,15,0.84)] backdrop-blur-md">
-      <div className={`${WRAP} flex h-[72px] items-center sm:h-[84px] justify-between gap-4`}>
-        <Logo size="clamp(21px, 1.2vw + 14px, 27px)" mark={40} markClass="h-[34px] w-[34px] sm:h-10 sm:w-10" />
-        <nav className="hidden items-center gap-1 lg:flex xl:gap-2">
-          <a href="/#problems" className={link}>
-            Features
-          </a>
-          <Link
-            href="/frames"
-            className={`${link} inline-flex items-center gap-1.5 ${active === "frames" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
-          >
-            Frames
-            <b className="pix rounded-[4px] bg-[var(--violet)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-white">
-              new
-            </b>
+      <div className={`${WRAP} flex h-[60px] items-center sm:h-[68px] justify-between gap-4`}>
+        <Logo size="clamp(20px, 1.1vw + 13px, 25px)" mark={36} markClass="h-[30px] w-[30px] sm:h-9 sm:w-9" />
+        <div className="flex items-center gap-1 sm:gap-2">
+          <nav className="mr-2 hidden items-center gap-1 lg:flex xl:mr-3">
+            <Link
+              href="/frames"
+              className={`${link} inline-flex items-center gap-1.5 ${active === "frames" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
+            >
+              Frames
+            </Link>
+            <Link
+              href="/scenes"
+              className={`${link} inline-flex items-center gap-1.5 ${active === "scenes" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
+            >
+              Scenes
+              <b className="pix flex items-center gap-1 rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
+                live
+              </b>
+            </Link>
+            <a href="/#problems" className={link}>
+              Features
+            </a>
+            <a href="/#how" className={link}>
+              How it works
+            </a>
+            <Link href="/studio" className={link}>
+              Studio
+            </Link>
+          </nav>
+          {/* phones: the links are hidden, so keep a way into the studio */}
+          <Link href="/studio" className={`${link} !px-2 lg:hidden`}>
+            Studio
           </Link>
-          <Link
-            href="/scenes"
-            className={`${link} inline-flex items-center gap-1.5 ${active === "scenes" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
-          >
-            Scenes
-            <b className="pix flex items-center gap-1 rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
-              live
-            </b>
-          </Link>
-          <a href="/#how" className={link}>
-            How it works
-          </a>
-          <a href="/#roadmap" className={link}>
-            Roadmap
-          </a>
-        </nav>
-        <Link href="/studio" className="btn btn-ac h-[40px] px-4 text-[14.5px] sm:h-[44px] sm:px-5 sm:text-[15.5px] font-[650] tracking-[-0.01em]">
-          Open studio <Arrow />
-        </Link>
+          <GithubStarButton />
+        </div>
       </div>
     </header>
   );
@@ -95,15 +97,6 @@ function Hero() {
       <div className="hero2-spot" aria-hidden="true" />
 
       <div className={`${WRAP} relative z-10 flex flex-col items-center pt-20 text-center sm:pt-28`}>
-        <Reveal>
-          <Link href="/scenes" className="hero2-pill group">
-            <span className="pix rounded-[5px] bg-[var(--ac)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink)]">new</span>
-            <span>
-              {SCENES.length} live scenes &amp; {FRAMES.length} frames
-            </span>
-            <span className="text-[var(--muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--text)]">→</span>
-          </Link>
-        </Reveal>
 
         <h1 className="sr-only">AlgoFrame</h1>
         <div className="mt-10 w-full max-w-[1120px]">
@@ -112,7 +105,7 @@ function Hero() {
 
         <Reveal delay={500}>
           <p className="display mt-7 text-[28px] sm:text-[42px]">
-            Make your code look <span className="verdict-word">Accepted.</span>
+            Make your code look <VerdictStamp />
           </p>
         </Reveal>
 
@@ -120,26 +113,11 @@ function Hero() {
           <p className="mx-auto mt-5 max-w-[40rem] text-[18px] leading-relaxed text-[var(--muted)]">
             Crisp images and videos of your solutions, ready for{" "}
             <RotatingWord
-              words={["LinkedIn.", "X.", "your blog.", "Codeforces.", "Discord.", "your portfolio."]}
+              words={["LinkedIn.", "X.", "your blog.", "Discord.", "your portfolio.", "Reddit.", "Instagram.", "WhatsApp."]}
               className="font-semibold text-[var(--text)]"
             />
             <br className="hidden sm:block" /> Free, no sign-up, and your code never leaves your browser.
           </p>
-        </Reveal>
-
-        <Reveal delay={740}>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Magnetic>
-              <Link href="/studio" className="btn btn-ac btn-lg btn-shine">
-                Frame your code <Arrow />
-              </Link>
-            </Magnetic>
-            <Magnetic>
-              <Link href="/frames" className="btn btn-lg">
-                Browse frames
-              </Link>
-            </Magnetic>
-          </div>
         </Reveal>
 
         <Reveal delay={860}>
@@ -163,7 +141,7 @@ function Hero() {
       </div>
 
       {/* product shot */}
-      <Reveal delay={950} className="relative z-10 mt-14 px-5 sm:mt-16">
+      <Reveal delay={250} className="relative z-10 mt-14 px-5 sm:mt-16">
         <HeroFan />
       </Reveal>
     </section>
@@ -224,7 +202,7 @@ const TICKER: { text: string; badge: Badge; soon?: boolean }[] = [
   { text: "crisp at 4x", badge: { icon: ICONS.zoom, color: "#5b8dff" } },
   { text: "point at the trick line", badge: { icon: ICONS.cursor, color: "#ffd84d" } },
   { text: "long solutions become carousels", badge: { icon: ICONS.cards, color: "#ff9a3c" } },
-  { text: "codeforces & leetcode headers", badge: { icon: ICONS.trophy, color: "#3ee68a" } },
+  { text: "cf, leetcode, atcoder & codechef cards", badge: { icon: ICONS.trophy, color: "#3ee68a" } },
   { text: "one link, same image", badge: { icon: ICONS.hash, color: "#2fd6d0" } },
   { text: "your code never leaves the tab", badge: { icon: ICONS.lock, color: "#b06bff" } },
   { text: "vs code extension · soon", badge: { icon: ICONS.clock, color: "#9aa0ab" }, soon: true },
@@ -439,8 +417,8 @@ const PROBLEMS: Problem[] = [
     id: "G",
     rating: 2300,
     title: "Problem cards",
-    body: "Paste a Codeforces or LeetCode link. The image gets a header with the problem code, name, rating and tags.",
-    tags: ["codeforces", "leetcode"],
+    body: "Paste a Codeforces, LeetCode, AtCoder or CodeChef link. The image gets a header with the problem code, name, rating and tags.",
+    tags: ["codeforces", "leetcode", "atcoder", "codechef"],
     status: "ac",
     art: <ArtCard />,
   },
@@ -668,18 +646,49 @@ function ArtAnimate() {
   );
 }
 
+/** The problem-card art cycles through all four sites. */
+const ART_CARDS = [
+  { site: "CF", code: "1843D", pill: "1700", color: "#5b8dff", name: "Tree Queries", tags: ["dfs", "trees"] },
+  { site: "LC", code: "#1", pill: "Easy", color: "#00b8a3", name: "Two Sum", tags: ["hash-table"] },
+  { site: "AC", code: "ABC300 D", pill: "1395", color: "#2fd6d0", name: "AABCC", tags: ["math"] },
+  { site: "CC", code: "FLOW001", pill: "3★ 1650", color: "#5b8dff", name: "Chef & Strings", tags: ["greedy"] },
+];
+
 function ArtCard() {
   return (
-    <div className="w-44 rounded-lg border border-[var(--line-2)] bg-[var(--panel-2)] p-2.5 shadow-[0_3px_0_0_#000]">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] font-bold text-[var(--cf-blue)]">D · 1700</span>
-        <span className="rounded-full border border-[var(--cf-blue)] px-1.5 font-mono text-[8.5px] font-bold text-[var(--cf-blue)]">rating</span>
+    <div className="w-48">
+      <div className="mb-2 flex gap-1">
+        {ART_CARDS.map((c, i) => (
+          <span key={c.site} className="art-site pix rounded px-1.5 py-0.5 text-[8.5px]" style={{ animationDelay: `${i * 2}s`, ["--c" as string]: c.color }}>
+            {c.site}
+          </span>
+        ))}
       </div>
-      <div className="mt-1.5 text-[11px] font-semibold">Tree Queries</div>
-      <div className="mt-1.5 flex gap-1">
-        <span className="rounded bg-[var(--panel-3)] px-1 font-mono text-[8.5px] text-[var(--muted)]">dfs</span>
-        <span className="rounded bg-[var(--panel-3)] px-1 font-mono text-[8.5px] text-[var(--muted)]">trees</span>
-        <span className="rounded bg-[var(--panel-3)] px-1 font-mono text-[8.5px] text-[var(--muted)]">dp</span>
+      <div className="relative h-[78px]">
+        {ART_CARDS.map((c, i) => (
+          <div
+            key={c.site}
+            className="art-cycle absolute inset-0 rounded-lg border border-[var(--line-2)] bg-[var(--panel-2)] p-2.5 shadow-[0_3px_0_0_#000]"
+            style={{ animationDelay: `${i * 2}s` }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] font-bold" style={{ color: c.color }}>
+                {c.code}
+              </span>
+              <span className="rounded-full border px-1.5 font-mono text-[8.5px] font-bold" style={{ color: c.color, borderColor: c.color }}>
+                {c.pill}
+              </span>
+            </div>
+            <div className="mt-1.5 truncate text-[11px] font-semibold">{c.name}</div>
+            <div className="mt-1.5 flex gap-1">
+              {c.tags.map((t) => (
+                <span key={t} className="rounded bg-[var(--panel-3)] px-1 font-mono text-[8.5px] text-[var(--muted)]">
+                  {t}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

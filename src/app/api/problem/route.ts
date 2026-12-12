@@ -1,9 +1,12 @@
-// GET /api/problem?url=<Codeforces or LeetCode problem link>
-// Looks up the problem's name, rating/difficulty and tags. Runs on the server because
-// LeetCode doesn't allow browser requests from other sites. Results are cached for a day.
+// GET /api/problem?url=<Codeforces, LeetCode, AtCoder or CodeChef problem link>
+// Looks up the problem's name, rating/difficulty and tags. Runs on the server because these
+// sites don't allow browser requests from other sites. Results are cached for a day.
+//
+// Sources: Codeforces API · LeetCode GraphQL · the AtCoder task page (name) plus AtCoder
+// Problems' difficulty estimates (kenkoooo.com) · CodeChef's problem JSON.
 
 import { NextResponse } from "next/server";
-import { parseProblemUrl, type ProblemCard } from "@/lib/problem";
+import { atcoderCode, parseProblemUrl, PLATFORM_LABEL, type ProblemCard } from "@/lib/problem";
 
 export const runtime = "nodejs";
 
@@ -78,16 +81,101 @@ async function leetcode(slug: string, cn: boolean): Promise<Partial<ProblemCard>
   };
 }
 
+async function getText(url: string) {
+  const r = await fetch(url, {
+    headers: { "User-Agent": UA, Accept: "text/html" },
+    next: { revalidate: 86400 },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (r.status === 404) throw new Error("not found");
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
+}
+
+const decode = (s: string) =>
+  s
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .trim();
+
+/** AtCoder Problems shows low difficulties squashed toward 0 so they stay positive. */
+const clipDifficulty = (d: number) => Math.round(d >= 400 ? d : 400 / Math.exp(1 - d / 400));
+
+async function atcoder(contest: string, task: string): Promise<Partial<ProblemCard>> {
+  // Name: the task page's <title> looks like "A - Five Integers" (English page).
+  let name = "";
+  try {
+    const html = await getText(`https://atcoder.jp/contests/${contest}/tasks/${task}?lang=en`);
+    const m = /<title>\s*([\s\S]*?)\s*<\/title>/i.exec(html);
+    if (m) name = decode(m[1]).replace(/^[A-Z][0-9]*\s*-\s*/, "").replace(/\s*\|\s*AtCoder\s*$/i, "");
+  } catch (e) {
+    if (e instanceof Error && e.message === "not found") throw new Error("Couldn't find that problem on AtCoder.");
+    throw e;
+  }
+  // Difficulty: optional, from AtCoder Problems' estimates.
+  let rating = 0;
+  try {
+    const models = (await getJson("https://kenkoooo.com/atcoder/resources/problem-models.json")) as Record<string, { difficulty?: number }>;
+    const d = models[task]?.difficulty;
+    if (typeof d === "number") rating = clipDifficulty(d);
+  } catch {
+    /* no difficulty: the card still works */
+  }
+  return { platform: "ac", code: atcoderCode(task), name, rating, difficulty: "", tags: [] };
+}
+
+type CcProblem = {
+  status?: string;
+  problem_code?: string;
+  problem_name?: string;
+  difficulty_rating?: string | number;
+  user_tags?: string[];
+  computed_tags?: string[];
+};
+
+async function codechef(code: string, contest: string | null): Promise<Partial<ProblemCard>> {
+  const tryContest = async (c: string) => {
+    const d = (await getJson(`https://www.codechef.com/api/contests/${c}/problems/${code}`)) as CcProblem;
+    return d?.status === "success" && d.problem_name ? d : null;
+  };
+  let d: CcProblem | null = null;
+  for (const c of contest ? [contest, "PRACTICE"] : ["PRACTICE"]) {
+    try {
+      d = await tryContest(c);
+    } catch {
+      d = null;
+    }
+    if (d) break;
+  }
+  if (!d) throw new Error("Couldn't find that problem on CodeChef.");
+  const rating = Math.max(0, Math.round(Number(d.difficulty_rating) || 0));
+  const tags = [...(d.user_tags ?? []), ...(d.computed_tags ?? [])]
+    .map((t) => String(t).trim())
+    .filter((t, i, a) => t && a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i)
+    .slice(0, 6);
+  return { platform: "cc", code: d.problem_code || code, name: decode(d.problem_name || ""), rating, difficulty: "", tags };
+}
+
 export async function GET(req: Request) {
   const url = new URL(req.url).searchParams.get("url") ?? "";
   const link = parseProblemUrl(url);
-  if (!link) return fail("Paste a Codeforces or LeetCode problem link.");
+  if (!link) return fail("Paste a Codeforces, LeetCode, AtCoder or CodeChef problem link.");
   try {
-    const data = link.platform === "cf" ? await codeforces(link.contestId, link.index, link.gym) : await leetcode(link.slug, link.cn);
+    const data =
+      link.platform === "cf"
+        ? await codeforces(link.contestId, link.index, link.gym)
+        : link.platform === "lc"
+          ? await leetcode(link.slug, link.cn)
+          : link.platform === "ac"
+            ? await atcoder(link.contest, link.task)
+            : await codechef(link.code, link.contest);
     return NextResponse.json({ ...data, url }, { headers: CACHE });
   } catch (e) {
     const msg = e instanceof Error && !/^HTTP|fetch failed|aborted|timeout/i.test(e.message) ? e.message : null;
-    const site = link.platform === "cf" ? "Codeforces" : "LeetCode";
+    const site = PLATFORM_LABEL[link.platform];
     return fail(msg ?? `Couldn't reach ${site}. Fill in the details by hand, or try again.`, 502);
   }
 }

@@ -19,7 +19,7 @@ Turn code into images, built for people who share algorithms. Free, and everythi
 - Animate mode: the code types itself out, exported as MP4 or GIF
 - Padding and width presets, line numbers, highlighted lines
 - Auto-fit: shrinks the text to fit the width you pick, and wraps very long lines at word boundaries
-- Codeforces / LeetCode problem card on top of the code
+- Problem card on top of the code: paste a Codeforces, LeetCode, AtCoder or CodeChef link and it fills in the name, rating and tags
 - Watermark with your handle, as a glass badge in any corner
 - Export as PNG (1x, 2x, 4x) or SVG, copy the image, or make a carousel
 - Share links: the URL holds the code and settings, so anyone who opens it sees the same image

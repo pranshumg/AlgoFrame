@@ -5,7 +5,7 @@ import { isScene, paintScene, sceneDataUrl } from "./scenes";
 import type { Highlighted, Token } from "./highlight";
 import type { Settings } from "./store";
 import { GRADIENTS } from "./options";
-import { PLATFORM_LABEL, cardColor, type ProblemCard } from "./problem";
+import { PLATFORM_LABEL, cardColor, ratingLabel, type ProblemCard } from "./problem";
 import { applyGlass, frameById, opsToSVG, paintOps, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
 
 export type RenderInput = {
@@ -207,13 +207,16 @@ export function layout(inp: RenderInput): Layout {
   let avail: number;
   const phone = s.showWindow ? frame.phone : undefined;
   if (phone) {
-    // Phones: fixed width; shrink the font (a little further than usual) so lines fit.
+    // Phones: fixed width. With Auto-fit on, shrink the font (a little further than usual) so
+    // lines fit; with it off, keep your font size and wrap long lines instead.
     winW = phone.w;
     const a0 = () => winW - insX - 2 * PADX - gutterAt(fs);
-    for (let i = 0; i < 3; i++) {
-      const m = maxAt(fs);
-      if (m <= a0()) break;
-      fs = Math.max(PHONE_MIN_FONT, Math.floor(((fs * a0()) / m) * 2) / 2);
+    if (s.autoFit) {
+      for (let i = 0; i < 3; i++) {
+        const m = maxAt(fs);
+        if (m <= a0()) break;
+        fs = Math.max(PHONE_MIN_FONT, Math.floor(((fs * a0()) / m) * 2) / 2);
+      }
     }
     avail = a0();
   } else if (s.width === "auto") {
@@ -354,8 +357,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, max: number): stri
 }
 
 function ratingText(p: ProblemCard): string {
-  if (p.platform === "lc" && p.difficulty) return p.difficulty;
-  return p.rating ? `rating ${p.rating}` : "";
+  return ratingLabel(p);
 }
 
 /** Draw the problem header card into a rectangle. */

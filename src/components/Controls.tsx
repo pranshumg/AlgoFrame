@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { PLATFORM_LABEL, cardColor, lookupProblem, parseProblemUrl, type ProblemCard } from "@/lib/problem";
+import { PLATFORM_LABEL, PLATFORMS, atcoderCode, cardColor, lookupProblem, parseProblemUrl, ratingLabel, type ProblemCard } from "@/lib/problem";
+
+const CODE_HINT: Record<ProblemCard["platform"], string> = { cf: "1843D", lc: "#", ac: "ABC300 A", cc: "FLOW001", other: "A1" };
 import { FONTS, GRADIENTS, PADDINGS, THEMES, WIDTH_PRESETS, fontStack } from "@/lib/options";
-import { FRAMES, FRAME_CATEGORIES, type FrameCategory, type FrameId } from "@/lib/frames";
+import { FRAMES, FRAME_CATEGORIES, frameById, type FrameCategory, type FrameId } from "@/lib/frames";
 import { highlight } from "@/lib/highlight";
 import { SCENES, sceneDataUrl } from "@/lib/scenes";
 import { ensureFont } from "@/lib/fonts";
@@ -59,7 +61,10 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
             max={24}
             step={0.5}
             value={s.fontSize}
-            onChange={(e) => s.set({ fontSize: Number(e.target.value) })}
+            onChange={(e) =>
+              // On phone frames Auto-fit would keep shrinking the text back, so your size wins.
+              s.set(frameById(s.frame).phone ? { fontSize: Number(e.target.value), autoFit: false } : { fontSize: Number(e.target.value) })
+            }
             className="range flex-1"
             aria-label="Font size"
           />
@@ -252,7 +257,8 @@ function FrameSection() {
 
       {frame.phone && (
         <p className="rounded-[10px] border border-[var(--line-2)] bg-[var(--panel-2)] px-3 py-2 text-[12px] leading-snug text-[var(--muted)]">
-          📱 Phone frames make a tall 9:16 image for stories and reels. The font shrinks to fit, so short snippets look best.
+          📱 Phone frames make a tall 9:16 image for stories and reels. The font shrinks to fit the screen; move the
+          Size slider to choose it yourself (long lines then wrap). Short snippets look best.
         </p>
       )}
       {glassFixed ? (
@@ -419,7 +425,7 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
   );
 }
 
-/** Codeforces / LeetCode problem header: paste a link, everything stays editable. */
+/** Problem header for Codeforces, LeetCode, AtCoder and CodeChef: paste a link, everything stays editable. */
 function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => void }) {
   const s = useStore();
   const p = s.problem;
@@ -440,7 +446,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
 
   const look = async (url: string) => {
     if (!parseProblemUrl(url)) {
-      setStatus({ kind: "error", msg: "That doesn't look like a Codeforces or LeetCode problem link." });
+      setStatus({ kind: "error", msg: "That doesn't look like a Codeforces, LeetCode, AtCoder or CodeChef problem link." });
       return;
     }
     setStatus({ kind: "loading" });
@@ -454,6 +460,8 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
       // Fill what we can from the link itself so the card is still useful.
       if (parsed?.platform === "cf") set({ url, platform: "cf", code: `${parsed.contestId}${parsed.index}`, enabled: true });
       if (parsed?.platform === "lc") set({ url, platform: "lc", enabled: true });
+      if (parsed?.platform === "ac") set({ url, platform: "ac", code: atcoderCode(parsed.task), enabled: true });
+      if (parsed?.platform === "cc") set({ url, platform: "cc", code: parsed.code, enabled: true });
       setStatus({ kind: "error", msg: e instanceof Error ? e.message : "Lookup failed. Fill in the details below." });
     }
   };
@@ -487,7 +495,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
               look(v);
             }
           }}
-          placeholder="Codeforces or LeetCode link"
+          placeholder="Codeforces, LeetCode, AtCoder or CodeChef link"
           aria-label="Problem link"
           className="field min-w-0 flex-1 text-[13px]"
         />
@@ -505,12 +513,12 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
               ariaLabel="Platform"
               value={p.platform}
               onChange={(v) => set({ platform: v as ProblemCard["platform"] })}
-              options={(["cf", "lc", "other"] as const).map((k) => ({ value: k, label: PLATFORM_LABEL[k] }))}
+              options={PLATFORMS.map((k) => ({ value: k, label: PLATFORM_LABEL[k] }))}
             />
             <input
               value={p.code}
               onChange={(e) => set({ code: e.target.value.slice(0, 24) })}
-              placeholder={p.platform === "lc" ? "#" : "1843D"}
+              placeholder={CODE_HINT[p.platform]}
               aria-label="Problem code"
               className="field font-mono text-[13px]"
               style={{ color }}
@@ -536,7 +544,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
             />
           ) : (
             <div className="flex items-center gap-3">
-              <Label>Rating</Label>
+              <Label>{p.platform === "ac" ? "Difficulty" : "Rating"}</Label>
               <input
                 type="number"
                 min={0}
@@ -544,11 +552,16 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
                 step={100}
                 value={p.rating || ""}
                 onChange={(e) => set({ rating: Math.max(0, Math.min(4000, Number(e.target.value) || 0)) })}
-                placeholder="1700"
-                aria-label="Rating"
+                placeholder={p.platform === "ac" ? "1200" : p.platform === "cc" ? "1600" : "1700"}
+                aria-label={p.platform === "ac" ? "Difficulty" : "Rating"}
                 className="field h-9 w-24 font-mono text-[13px]"
                 style={{ color }}
               />
+              {p.platform !== "other" && ratingLabel(p) && (
+                <span className="font-mono text-[12px] font-bold" style={{ color }}>
+                  {ratingLabel(p)}
+                </span>
+              )}
             </div>
           )}
           <input

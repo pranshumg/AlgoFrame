@@ -340,7 +340,7 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
   const name = label(sel);
 
   return (
-    <section ref={box} className="theatre relative isolate flex min-h-[calc(100svh-72px)] flex-col overflow-hidden border-b border-[var(--line)] sm:min-h-[calc(100svh-84px)]">
+    <section ref={box} className="theatre relative isolate flex min-h-[calc(100svh-60px)] flex-col overflow-hidden border-b border-[var(--line)] sm:min-h-[calc(100svh-68px)]">
       <canvas ref={back} className="absolute inset-0 -z-20 h-full w-full" aria-hidden="true" />
       <canvas
         key={wipe?.n ?? "idle"}

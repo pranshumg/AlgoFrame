@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 import { DEFAULT_CODE } from "./options";
-import { EMPTY_PROBLEM, type ProblemCard } from "./problem";
+import { EMPTY_PROBLEM, PLATFORMS, type ProblemCard } from "./problem";
 
 export type WatermarkPos = "tl" | "tc" | "tr" | "bl" | "bc" | "br";
 export const WATERMARK_POSITIONS: WatermarkPos[] = ["tl", "tc", "tr", "bl", "bc", "br"];
@@ -73,7 +73,7 @@ export type Settings = {
   highlights: Highlight[];
   /** Fade every line that isn't highlighted */
   dimOthers: boolean;
-  /** Codeforces / LeetCode header card */
+  /** Problem header card (Codeforces, LeetCode, AtCoder, CodeChef) */
   problem: ProblemCard;
   /** Code versions for the animation. steps[0] mirrors `code`. */
   steps: string[];
@@ -187,7 +187,7 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
       out.problem = {
         enabled: p.enabled === true,
         url: str(p.url, 300),
-        platform: p.platform === "lc" || p.platform === "other" ? p.platform : "cf",
+        platform: p.platform && PLATFORMS.includes(p.platform) ? p.platform : "cf",
         code: str(p.code, 24),
         name: str(p.name, 120),
         rating: typeof p.rating === "number" ? Math.max(0, Math.min(4000, Math.round(p.rating))) : 0,

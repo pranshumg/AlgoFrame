@@ -186,7 +186,7 @@ export default function FrameGallery() {
       </section>
 
       {/* ------------------------------------------------ category bar */}
-      <div className="z-30 border-b border-[var(--line)] bg-[rgba(11,10,15,0.88)] backdrop-blur-md lg:sticky lg:top-[84px]">
+      <div className="z-30 border-b border-[var(--line)] bg-[rgba(11,10,15,0.88)] backdrop-blur-md lg:sticky lg:top-[68px]">
         <div className={`${WRAP} scroll-thin flex items-center gap-2 overflow-x-auto py-3`}>
           <CategoryChip on={filter === "all"} onClick={() => setFilter("all")} color="var(--text)" label="All" n={FRAMES.length} />
           {FRAME_CATEGORIES.map((c) => (

@@ -918,6 +918,7 @@ const ALL_FRAMES: FrameDef[] = [
     label: "MacBook",
     blurb: "A laptop with a notch and a silver keyboard deck.",
     category: "device",
+    glassScreen: true,
     inset: { t: 16, r: 32, b: 40, l: 32 },
     headerH: 16,
     radius: 14,

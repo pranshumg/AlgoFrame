@@ -1177,7 +1177,7 @@ input[type="range"].range::-moz-range-thumb {
   transform-style: preserve-3d;
   transition: filter 0.4s;
 }
-.hero-shot img, .hero-shot > div > div { box-shadow: 0 50px 100px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.hero-shot-float > div { border-radius: 18px; box-shadow: 0 50px 100px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05); }
 .hero-shot-1 {
   z-index: 3;
   transform: translateX(-50%) translate3d(calc(var(--px) * -26px), calc(var(--py) * -18px), 80px) rotateX(calc(8deg + var(--py) * -6deg)) rotateY(calc(var(--px) * 8deg));
@@ -1236,4 +1236,87 @@ input[type="range"].range::-moz-range-thumb {
   left: -1%;
   width: min(23%, 255px);
   transform: translate3d(calc(var(--px) * -14px), calc(10px + var(--py) * -10px), 0) rotateY(calc(20deg + var(--px) * 8deg)) rotateX(4deg);
+}
+
+/* landing: problem-card art cycling through the four sites (2 s each) */
+.art-cycle { opacity: 0; animation: art-cycle 8s infinite; }
+@keyframes art-cycle {
+  0% { opacity: 0; transform: translateY(6px); }
+  4%, 22% { opacity: 1; transform: none; }
+  26%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+.art-site { color: var(--muted); background: var(--panel-3); animation: art-site 8s infinite; }
+@keyframes art-site {
+  0%, 24% { color: var(--ink); background: var(--c); }
+  25%, 100% { color: var(--muted); background: var(--panel-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-cycle { animation: none; }
+  .art-cycle:not(:first-child) { display: none; }
+  .art-cycle:first-child { opacity: 1; }
+  .art-site { animation: none; }
+}
+
+/* hero: GitHub star pill */
+.gh-pill { gap: 12px; padding: 6px 16px 6px 6px; }
+.gh-pill .gh-star { transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.2, 1.4); }
+.gh-pill:hover .gh-star { transform: rotate(72deg) scale(1.15); }
+.gh-pill:hover { box-shadow: 0 0 0 4px rgba(62, 230, 138, 0.12), 0 12px 30px -10px rgba(62, 230, 138, 0.45); }
+
+/* hero: the flipping verdict stamp */
+.verdict-box {
+  vertical-align: baseline;
+  transition: width 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.1), background-color 0.35s, box-shadow 0.35s;
+}
+.verdict-in { animation: verdict-in 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.25) both; }
+@keyframes verdict-in {
+  from { opacity: 0; transform: translateY(0.55em) rotate(-6deg) scale(0.85); filter: blur(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verdict-in { animation: none; }
+  .verdict-box { transition: none; }
+}
+/* navbar GitHub button: dark key with a green edge */
+.gh-nav {
+  background: #f3eff9;
+  color: #0b0a12;
+  border: 1px solid #ffffff;
+  box-shadow: 0 3px 0 0 var(--ac);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s;
+}
+.gh-nav:hover { background: #ffffff; }
+.gh-nav:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--ac); }
+
+/* ================================================================ live logo */
+.logo-mark { transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.5); }
+.logo-mark svg { display: block; }
+.logo-live:hover .logo-mark { transform: translateY(-2px) rotate(-8deg) scale(1.06); }
+.lm-left, .lm-right { transform-box: fill-box; transform-origin: center; animation: lm-breathe 2.6s ease-in-out infinite; }
+.lm-left { --dx: -1.2px; }
+.lm-right { --dx: 1.2px; }
+@keyframes lm-breathe { 50% { transform: translateX(var(--dx)); } }
+.logo-live:hover .lm-left, .logo-live:hover .lm-right { animation-duration: 0.7s; --dx: calc(var(--dx) * 2.2); }
+.lm-cursor { animation: lm-blink 1.1s steps(1, end) infinite; }
+@keyframes lm-blink { 50% { opacity: 0; } }
+/* a light sweeping across the green tile every few seconds */
+.logo-shine {
+  position: absolute; inset: 3% 3% 9% 3%; border-radius: 22%; overflow: hidden; pointer-events: none;
+}
+.logo-shine::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: logo-shine 4.5s ease-in-out infinite;
+}
+@keyframes logo-shine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+/* "Frame" shimmers */
+.logo-frame {
+  background: linear-gradient(100deg, #3ee68a 0%, #3ee68a 40%, #c8ffe0 50%, #3ee68a 60%, #3ee68a 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: logo-frame 4.5s ease-in-out infinite;
+}
+@keyframes logo-frame { 0%, 55% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lm-left, .lm-right, .lm-cursor, .logo-shine::after, .logo-frame { animation: none; }
 }

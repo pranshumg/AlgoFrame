@@ -85,10 +85,13 @@ export default function HeroFan() {
       ctx.drawImage(sh.fg, 0, 0);
     };
     (async () => {
-      if (await ensureFont(DEFAULTS.font)) clearMeasureCache();
-      for (const i of [1, 0, 2]) {
+      // Start the font and all three highlights at once instead of one after another.
+      const fontReady = ensureFont(DEFAULTS.font);
+      const hls = SHOTS.map((sh) => highlight(sh.code, sh.lang, sh.theme));
+      if (await fontReady) clearMeasureCache();
+      const build = async (i: number) => {
         const sh = SHOTS[i];
-        const hl = await highlight(sh.code, sh.lang, sh.theme);
+        const hl = await hls[i];
         if (cancelled) return;
         const s: Settings = {
           ...DEFAULTS,
@@ -113,7 +116,7 @@ export default function HeroFan() {
         const L = layout(inp);
         const k = Math.min(2, window.devicePixelRatio || 1) * (i === 1 ? 1.15 : 0.9);
         const c = canvases.current[i];
-        if (!c) continue;
+        if (!c) return;
         c.width = Math.round(L.W * k);
         c.height = Math.round(L.H * k);
         const fg = document.createElement("canvas");
@@ -125,7 +128,8 @@ export default function HeroFan() {
         shots[i] = { inp, L, fg, k };
         paint(i, 0);
         setReady((r) => r.map((x, j) => (j === i ? true : x)));
-      }
+      };
+      await Promise.all([1, 0, 2].map(build));
     })();
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const t0 = performance.now();
@@ -184,15 +188,17 @@ export default function HeroFan() {
       {[0, 2, 1].map((i) => (
         <div key={i} className={`hero-shot hero-shot-${i} ${i === 0 ? "is-phone" : ""}`} aria-hidden="true">
           <div className="hero-shot-float" style={{ animationDelay: `${i * -1.7}s` }}>
-            <canvas
-              ref={(el) => {
-                canvases.current[i] = el;
-              }}
-              className={`block h-auto w-full rounded-[18px] transition-opacity duration-700 ${ready[i] ? "opacity-100" : "opacity-0"}`}
-            />
-            {!ready[i] && (
-              <div className={`absolute inset-0 w-full animate-pulse rounded-[18px] bg-[var(--panel-2)] ${i === 0 ? "aspect-[9/16]" : "aspect-[16/10]"}`} />
-            )}
+            <div className="relative">
+              {/* A picture of the first frame, so the card shows instantly; the live canvas fades in over it. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/hero/shot-${i}.webp`} alt="" className="block h-auto w-full rounded-[18px]" draggable={false} fetchPriority="high" />
+              <canvas
+                ref={(el) => {
+                  canvases.current[i] = el;
+                }}
+                className={`absolute inset-0 h-full w-full rounded-[18px] transition-opacity duration-500 ${ready[i] ? "opacity-100" : "opacity-0"}`}
+              />
+            </div>
           </div>
         </div>
       ))}
