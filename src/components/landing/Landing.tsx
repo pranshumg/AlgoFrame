@@ -85,7 +85,7 @@ export function Nav({ active }: { active?: "frames" | "scenes" }) {
 
 function Hero() {
   return (
-    <section className="hero2 relative isolate overflow-hidden border-b border-[var(--line)]">
+    <section className="hero2 relative isolate overflow-hidden">
       {/* background: aurora light, a perspective grid floor and fine grain */}
       <div className="hero2-aurora" aria-hidden="true">
         <span className="hero2-blob hero2-blob-a" />
@@ -116,7 +116,7 @@ function Hero() {
               words={["LinkedIn.", "X.", "your blog.", "Discord.", "your portfolio.", "Reddit.", "Instagram.", "WhatsApp."]}
               className="font-semibold text-[var(--text)]"
             />
-            <br className="hidden sm:block" /> Free, no sign-up, and your code never leaves your browser.
+            <span className="mt-1 block">Free, no sign-up, and your code never leaves your browser.</span>
           </p>
         </Reveal>
 
@@ -276,7 +276,7 @@ function Marquee() {
 
 function FramesSection() {
   return (
-    <section id="frames" className="relative scroll-mt-16 overflow-hidden border-b border-[var(--line)] py-24">
+    <section id="frames" className="relative scroll-mt-16 overflow-hidden py-16 sm:py-20">
       <div className="glow-violet pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[620px] w-[1100px] -translate-x-1/2 -translate-y-1/2 opacity-70" />
       <div className={WRAP}>
         <SectionHeader
@@ -294,8 +294,9 @@ function FramesSection() {
       <Reveal delay={150} className="mt-10">
         <FramesRing />
       </Reveal>
-      <Reveal delay={200} className="mt-4 flex justify-center">
-        <Link href="/frames" className="btn btn-lg">
+      {/* the ring's stage leaves room for its floor glow; pull the button up so it sits 40px under the cards, like the scenes button */}
+      <Reveal delay={200} className="relative z-10 -mt-11 flex justify-center">
+        <Link href="/frames" className="btn btn-lg gh-nav">
           See all {FRAMES.length} frames <Arrow />
         </Link>
       </Reveal>
@@ -307,7 +308,7 @@ function FramesSection() {
 
 function ScenesSection() {
   return (
-    <section id="scenes" className="graph-paper relative scroll-mt-16 overflow-hidden border-b border-[var(--line)] py-24">
+    <section id="scenes" className="relative scroll-mt-16 overflow-hidden py-16 sm:py-20">
       <div className={WRAP}>
         <SectionHeader
           eyebrow={`${SCENES.length} live scenes · hover to play`}
@@ -319,11 +320,11 @@ function ScenesSection() {
           sub="Warp speed, neon cities, thunderstorms, wormholes. Drawn in code, looping perfectly in your GIFs and videos."
         />
       </div>
-      <Reveal delay={150} className="mt-14">
+      <Reveal delay={150} className="mt-12">
         <ScenesWall />
       </Reveal>
       <Reveal delay={200} className="mt-10 flex justify-center">
-        <Link href="/scenes" className="btn btn-lg">
+        <Link href="/scenes" className="btn btn-lg gh-nav">
           See all {SCENES.length} scenes <Arrow />
         </Link>
       </Reveal>
@@ -389,20 +390,20 @@ const PROBLEMS: Problem[] = [
   {
     id: "D",
     rating: 1400,
-    title: "Animated code",
-    body: "Watch your solution type itself out, line by line, with a blinking cursor. Export as MP4 or GIF.",
-    tags: ["mp4", "gif", "typing"],
-    status: "ac",
-    art: <ArtAnimate />,
-  },
-  {
-    id: "E",
-    rating: 1700,
     title: "Highlights & notes",
     body: "Point at the lines that matter, dim the rest, and add a note beside the code with a connector.",
     tags: ["highlight", "callouts"],
     status: "ac",
     art: <ArtHighlight />,
+  },
+  {
+    id: "E",
+    rating: 1700,
+    title: "Animated code",
+    body: "Watch your solution type itself out, line by line, with a blinking cursor. Export as MP4 or GIF.",
+    tags: ["mp4", "gif", "typing"],
+    status: "ac",
+    art: <ArtAnimate />,
   },
   {
     id: "F",
@@ -452,11 +453,11 @@ const PROBLEMS: Problem[] = [
 ];
 
 /** Bigger tiles in the bento grid. */
-const WIDE = new Set(["D", "I"]);
+const WIDE = new Set(["E", "I"]);
 
 function ProblemSet() {
   return (
-    <section id="problems" className="relative scroll-mt-16 border-b border-[var(--line)] py-24">
+    <section id="problems" className="relative scroll-mt-16 py-16 sm:py-20">
       <div className={WRAP}>
         <SectionHeader
           eyebrow={`The problem set · ${PROBLEMS.length} problems · ${PROBLEMS.length} solved`}
@@ -470,10 +471,10 @@ function ProblemSet() {
           sub="Ratings are how hard each one was to build. Every one of them is live in the studio today."
         />
 
-        <Spotlight className="mt-14 grid scroll-mt-24 grid-flow-dense grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Spotlight className="mt-12 grid scroll-mt-24 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <span id="roadmap" className="sr-only" />
           {PROBLEMS.map((p, i) => (
-            <Reveal key={p.id} delay={(i % 4) * 70} as="div" className={WIDE.has(p.id) ? "sm:col-span-2" : ""}>
+            <Reveal key={p.id} delay={(i % 4) * 70} as="div" className={WIDE.has(p.id) ? "lg:col-span-2" : ""}>
               <ProblemCard p={p} />
             </Reveal>
           ))}
@@ -770,7 +771,7 @@ function HowItWorks() {
     { n: "03", t: "Ship", d: "Export PNG, SVG, GIF or MP4, copy it, or share a link that reopens it." },
   ];
   return (
-    <section id="how" className="relative scroll-mt-16 border-b border-[var(--line)] py-24">
+    <section id="how" className="relative scroll-mt-16 py-16 sm:py-20">
       <div className={WRAP}>
         <SectionHeader
           eyebrow="How it works · under a minute"
@@ -790,7 +791,7 @@ function HowItWorks() {
 
 function FinalCta() {
   return (
-    <section className="relative overflow-hidden py-28">
+    <section className="relative overflow-hidden py-16 sm:py-20">
       <div className={WRAP}>
         <Reveal>
           <div className="deck relative rounded-[30px]">
@@ -819,7 +820,7 @@ function FinalCta() {
               </p>
               <div className="relative mt-10 flex justify-center">
                 <Magnetic>
-                  <Link href="/studio" className="btn btn-ac btn-lg btn-shine">
+                  <Link href="/studio" className="btn btn-lg gh-nav btn-shine">
                     Open the studio <Arrow />
                   </Link>
                 </Magnetic>
@@ -834,7 +835,7 @@ function FinalCta() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-[var(--line)] py-10">
+    <footer className="py-10">
       <div className={`${WRAP} flex flex-col items-center gap-4 text-center md:flex-row md:justify-between md:text-left`}>
         <Logo />
         <p className="text-sm text-[var(--muted)]">Built for everyone who has ever stared at TLE at 2 a.m.</p>

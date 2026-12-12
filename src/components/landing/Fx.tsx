@@ -82,7 +82,7 @@ export function ScrollTrack({ steps }: { steps: { n: string; t: string; d: strin
     };
   }, []);
   return (
-    <ol ref={ref} className="relative mx-auto mt-16 grid max-w-[1000px] gap-6 md:grid-cols-3">
+    <ol ref={ref} className="relative mx-auto mt-12 grid max-w-[1000px] gap-6 md:grid-cols-3">
       {/* the track (desktop: across, mobile: down) */}
       <span className="absolute left-[16.6%] right-[16.6%] top-[34px] hidden h-[3px] rounded-full bg-[var(--line-2)] md:block" />
       <span
