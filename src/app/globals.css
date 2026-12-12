@@ -1287,6 +1287,17 @@ input[type="range"].range::-moz-range-thumb {
 .gh-nav:hover { background: #ffffff; }
 .gh-nav:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--ac); }
 
+/* Secondary buttons: the same key shape as the GitHub button, in the dark panel colour */
+.btn-edge {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 3px 0 0 var(--ac);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s, border-color 0.2s;
+}
+.btn-edge:hover { background: var(--panel-3); border-color: #4a4066; }
+.btn-edge:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--ac); }
+
 /* ================================================================ live logo */
 .logo-mark { transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.5); }
 .logo-mark svg { display: block; }

@@ -296,8 +296,8 @@ function FramesSection() {
       </Reveal>
       {/* the ring's stage leaves room for its floor glow; pull the button up so it sits 40px under the cards, like the scenes button */}
       <Reveal delay={200} className="relative z-10 -mt-11 flex justify-center">
-        <Link href="/frames" className="btn btn-lg gh-nav">
-          See all {FRAMES.length} frames <Arrow />
+        <Link href="/frames" className="btn btn-lg btn-edge">
+          See all frames <Arrow />
         </Link>
       </Reveal>
     </section>
@@ -324,8 +324,8 @@ function ScenesSection() {
         <ScenesWall />
       </Reveal>
       <Reveal delay={200} className="mt-10 flex justify-center">
-        <Link href="/scenes" className="btn btn-lg gh-nav">
-          See all {SCENES.length} scenes <Arrow />
+        <Link href="/scenes" className="btn btn-lg btn-edge">
+          See all scenes <Arrow />
         </Link>
       </Reveal>
     </section>
@@ -820,7 +820,7 @@ function FinalCta() {
               </p>
               <div className="relative mt-10 flex justify-center">
                 <Magnetic>
-                  <Link href="/studio" className="btn btn-lg gh-nav btn-shine">
+                  <Link href="/studio" className="btn btn-ac btn-lg btn-shine">
                     Open the studio <Arrow />
                   </Link>
                 </Magnetic>
