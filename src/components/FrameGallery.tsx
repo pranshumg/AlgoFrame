@@ -79,7 +79,6 @@ export default function FrameGallery() {
       if (await ensureFont(font)) clearMeasureCache();
       const hl = await highlight(src.code, src.lang, theme);
       if (cancelled) return;
-      const out: Record<string, string> = {};
       const inputs: Record<string, RenderInput> = {};
       for (const f of FRAMES) {
         const s: Settings = {
@@ -105,11 +104,24 @@ export default function FrameGallery() {
           mode: "image",
         };
         inputs[f.id] = { hl, s, fontStack: fontStack(font) };
-        out[f.id] = renderToCanvas(inputs[f.id], 2).canvas.toDataURL("image/png");
-        if (cancelled) return;
       }
-      setThumbs(out);
       setLive({ key: `${theme}|${font}|${glass}|${JSON.stringify(background)}|${src.code.length}|${src.code.slice(0, 40)}`, inputs });
+
+      // Draw the frames one at a time with a short break between, so the page never freezes.
+      // Each picture appears as soon as it's ready; the old picture stays until then.
+      for (const f of FRAMES) {
+        if (cancelled) return;
+        const canvas = renderToCanvas(inputs[f.id], 2).canvas;
+        const url = await new Promise<string>((resolve) =>
+          canvas.toBlob ? canvas.toBlob((b) => resolve(b ? URL.createObjectURL(b) : canvas.toDataURL("image/png")), "image/png") : resolve(canvas.toDataURL("image/png")),
+        );
+        if (cancelled) return URL.revokeObjectURL(url);
+        setThumbs((t) => {
+          if (t[f.id]?.startsWith("blob:")) URL.revokeObjectURL(t[f.id]);
+          return { ...t, [f.id]: url };
+        });
+        await new Promise((r) => setTimeout(r, 16));
+      }
     })();
     return () => {
       cancelled = true;
@@ -339,18 +351,29 @@ function CategoryChip({ on, onClick, color, label, n }: { on: boolean; onClick: 
 function Showcase({ thumbs, useHref }: { thumbs: Record<string, string>; useHref: (id: FrameId) => string }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
-  const ready = Object.keys(thumbs).length > 0;
+  const f = FRAMES[i];
+  const ready = !!thumbs[f.id];
+  const has = useRef(thumbs);
+  has.current = thumbs;
+  // Step to the next (or previous) frame whose picture is ready.
+  const stepTo = (v: number, d: number) => {
+    for (let n = 1; n <= FRAMES.length; n++) {
+      const j = (v + d * n + FRAMES.length * n) % FRAMES.length;
+      if (has.current[FRAMES[j].id]) return j;
+    }
+    return v;
+  };
 
   useEffect(() => {
     if (!ready || paused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setI((v) => (v + 1) % FRAMES.length), 2600);
+    const t = setInterval(() => setI((v) => stepTo(v, 1)), 2600);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, paused]);
 
-  const f = FRAMES[i];
   const color = CAT[f.category].color;
-  const go = (d: number) => setI((v) => (v + d + FRAMES.length) % FRAMES.length);
+  const go = (d: number) => setI((v) => stepTo(v, d));
 
   return (
     <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
@@ -361,7 +384,8 @@ function Showcase({ thumbs, useHref }: { thumbs: Record<string, string>; useHref
       <div className="card relative overflow-hidden rounded-[22px]">
         <div className="graph-paper relative grid aspect-[16/11] place-items-center overflow-hidden bg-[var(--ink)] p-6">
           {ready ? (
-            FRAMES.map((fr, k) => (
+            FRAMES.map((fr, k) =>
+              !thumbs[fr.id] ? null : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={fr.id}

@@ -1726,10 +1726,30 @@ const unit = (W: number, H: number) => Math.max(0.6, Math.min(W, H) / 600);
 const norm = (W: number, H: number, k: number) =>
   [Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), Math.min(4, Math.max(0.25, Math.round(k * 100) / 100))] as const;
 
+// Layer cache, least-recently-used first. Limited by total pixels rather than count, so the
+// many tiny thumbnails never push out the big full-screen layers (which are slow to rebuild).
+const LAYER_PIXEL_BUDGET = 28_000_000; // ≈110 MB of canvas memory
+let layerPixels = 0;
+function remember(key: string, c: HTMLCanvasElement) {
+  layers.set(key, c);
+  layerPixels += c.width * c.height;
+  while (layerPixels > LAYER_PIXEL_BUDGET && layers.size > 1) {
+    const [oldKey, old] = layers.entries().next().value!;
+    if (oldKey === key) break;
+    layers.delete(oldKey);
+    layerPixels -= old.width * old.height;
+  }
+}
+
 function layer(id: SceneId, which: "base" | "top" | "still", W: number, H: number, k: number) {
   const key = `${id}:${which}:${W}x${H}@${k}`;
   let c = layers.get(key);
-  if (c) return c;
+  if (c) {
+    // mark as recently used
+    layers.delete(key);
+    layers.set(key, c);
+    return c;
+  }
   c = document.createElement("canvas");
   c.width = Math.round(W * k);
   c.height = Math.round(H * k);
@@ -1744,9 +1764,24 @@ function layer(id: SceneId, which: "base" | "top" | "still", W: number, H: numbe
     sc.live?.(ctx, W, H, u, clock(0, 8));
     sc.top?.(ctx, W, H, u);
   }
-  if (layers.size > 24) layers.delete(layers.keys().next().value!);
-  layers.set(key, c);
+  remember(key, c);
   return c;
+}
+
+/**
+ * Build a scene's still layers ahead of time (e.g. the next scene in a slideshow), so switching
+ * to it later costs nothing. The background and foreground are built in separate small steps,
+ * with a pause between, so the page never freezes. Safe to call repeatedly.
+ */
+export function prepareScene(id: SceneId, W0: number, H0: number, k0 = 1): Promise<void> {
+  const [W, H, k] = norm(W0, H0, k0);
+  const sc = SCENE[id];
+  if (!sc || typeof document === "undefined") return Promise.resolve();
+  const steps: ("base" | "top" | "still")[] = sc.live ? (sc.top ? ["base", "top"] : ["base"]) : ["still"];
+  return steps.reduce<Promise<void>>(
+    (p, which) => p.then(() => new Promise<void>((r) => setTimeout(() => (layer(id, which, W, H, k), r()), 30))),
+    Promise.resolve(),
+  );
 }
 
 /**

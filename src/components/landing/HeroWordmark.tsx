@@ -30,6 +30,15 @@ const COLORS = {
   flash: "#ff9a3c",
 };
 
+/** Resolve once the page has loaded and had a moment to settle (at most about a second). */
+function pageSettled(): Promise<void> {
+  const loaded = new Promise<void>((r) => (document.readyState === "complete" ? r() : window.addEventListener("load", () => r(), { once: true })));
+  const settled = loaded.then(
+    () => new Promise<void>((r) => ("requestIdleCallback" in window ? window.requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 100))),
+  );
+  return Promise.race([settled, new Promise<void>((r) => setTimeout(r, 1200))]);
+}
+
 export default function HeroWordmark() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,6 +61,9 @@ export default function HeroWordmark() {
     let raf = 0;
     let visible = true;
     let disposed = false;
+    let started = false;
+    let last = 0; // time of the previous frame
+    let acc = 0; // time not yet simulated
     const mouse = { x: -1e4, y: -1e4 };
 
     const build = async () => {
@@ -142,78 +154,104 @@ export default function HeroWordmark() {
       canvas.style.height = `${H}px`;
       canvas.style.margin = `${-pad}px ${-side}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      start = performance.now();
+      if (!started) {
+        // Let the page finish loading first, so the fly-in doesn't compete with start-up work.
+        await pageSettled();
+        if (disposed) return;
+        started = true;
+        start = performance.now();
+      }
+      last = performance.now();
       if (reduce) draw(start);
     };
 
+    const STEP = 1000 / 60;
+
+    // One physics step. Run at a fixed 60 steps per second, however many frames the screen shows,
+    // so a dropped frame makes the letters jump ahead instead of slowing down.
+    const update = (t: number) => {
+      const R = Math.max(70, W * 0.07);
+      // Random flashes (the "frame being re-rendered" shimmer): rare and calm.
+      if (t > 1400 && Math.random() < 0.35) cells[(Math.random() * cells.length) | 0].flash = 1;
+      for (const c of cells) {
+        if (t > c.delay) {
+          c.vx = (c.vx + (c.tx - c.x) * 0.075) * 0.8;
+          c.vy = (c.vy + (c.ty - c.y) * 0.075) * 0.8;
+          const dx = c.x - mouse.x;
+          const dy = c.y - mouse.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < R * R && d2 > 0.01) {
+            const d = Math.sqrt(d2);
+            const f = (1 - d / R) * 5.5;
+            c.vx += (dx / d) * f;
+            c.vy += (dy / d) * f;
+          }
+          c.x += c.vx;
+          c.y += c.vy;
+          // Settle exactly on the grid once a cell is nearly home.
+          if (Math.abs(c.x - c.tx) < 0.4 && Math.abs(c.y - c.ty) < 0.4 && Math.abs(c.vx) + Math.abs(c.vy) < 0.3) {
+            c.x = c.tx;
+            c.y = c.ty;
+            c.vx = c.vy = 0;
+          }
+        }
+        c.flash *= 0.95;
+      }
+    };
+
+    // Draw every cell. Cells are grouped by colour into a few paths, so the whole word takes
+    // about 8 fill calls instead of thousands.
     const draw = (now: number) => {
       ctx.clearRect(0, 0, W + side * 2, H);
       const t = now - start;
       const s = step - 1;
-      const R = Math.max(70, W * 0.07);
-
-      // Random flashes (the "frame being re-rendered" shimmer).
-      if (!reduce && t > 1400) {
-        // Rare and calm: about one cell every few frames.
-        if (Math.random() < 0.35) cells[(Math.random() * cells.length) | 0].flash = 1;
+      const paths = {
+        shadowW: new Path2D(), shadowG: new Path2D(), faceW: new Path2D(), faceG: new Path2D(),
+        shadowWf: new Path2D(), shadowGf: new Path2D(), faceWf: new Path2D(), faceGf: new Path2D(),
+      };
+      const flashes: Cell[] = [];
+      for (const c of cells) {
+        const arrived = reduce || t > c.delay;
+        const x = Math.round(c.x);
+        const y = Math.round(c.y);
+        // A cell that has flown away from its spot always gets a shadow, so it still looks solid.
+        const away = Math.abs(c.x - c.tx) + Math.abs(c.y - c.ty) > 1;
+        if (c.edge || away) (c.green ? (arrived ? paths.shadowG : paths.shadowGf) : arrived ? paths.shadowW : paths.shadowWf).rect(x + ext, y + ext, s, s);
+        (c.green ? (arrived ? paths.faceG : paths.faceGf) : arrived ? paths.faceW : paths.faceWf).rect(x, y, s, s);
+        if (c.flash > 0.04) flashes.push(c);
       }
-
-      // Pass 1: extrusion (shadow) layer. Pass 2: face layer. Two passes keep shadows behind every face.
-      for (let pass = 0; pass < 2; pass++) {
-        for (const c of cells) {
-          if (pass === 0 && !reduce) {
-            if (t > c.delay) {
-              c.vx = (c.vx + (c.tx - c.x) * 0.075) * 0.8;
-              c.vy = (c.vy + (c.ty - c.y) * 0.075) * 0.8;
-              const dx = c.x - mouse.x;
-              const dy = c.y - mouse.y;
-              const d2 = dx * dx + dy * dy;
-              if (d2 < R * R && d2 > 0.01) {
-                const d = Math.sqrt(d2);
-                const f = (1 - d / R) * 5.5;
-                c.vx += (dx / d) * f;
-                c.vy += (dy / d) * f;
-              }
-              c.x += c.vx;
-              c.y += c.vy;
-              // Settle exactly on the grid once a cell is nearly home.
-              if (Math.abs(c.x - c.tx) < 0.4 && Math.abs(c.y - c.ty) < 0.4 && Math.abs(c.vx) + Math.abs(c.vy) < 0.3) {
-                c.x = c.tx;
-                c.y = c.ty;
-                c.vx = c.vy = 0;
-              }
-            }
-            c.flash *= 0.95;
-          }
-          const arrived = reduce || t > c.delay;
-          const alpha = arrived ? 1 : 0.15;
-          // Snap to whole pixels so every cell has crisp edges.
-          const x = Math.round(c.x);
-          const y = Math.round(c.y);
-          // A cell that has flown away from its spot always gets a shadow, so it still looks solid.
-          const away = Math.abs(c.x - c.tx) + Math.abs(c.y - c.ty) > 1;
-          if (pass === 0) {
-            if (!c.edge && !away) continue;
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = c.green ? COLORS.greenShadow : COLORS.whiteShadow;
-            ctx.fillRect(x + ext, y + ext, s, s);
-          } else {
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = c.green ? COLORS.green : COLORS.white;
-            ctx.fillRect(x, y, s, s);
-            if (c.flash > 0.04) {
-              ctx.globalAlpha = c.flash;
-              ctx.fillStyle = COLORS.flash;
-              ctx.fillRect(x, y, s, s);
-            }
-          }
-        }
+      // shadows first, then faces, so shadows sit behind every face
+      const fills: [Path2D, string, number][] = [
+        [paths.shadowWf, COLORS.whiteShadow, 0.15], [paths.shadowGf, COLORS.greenShadow, 0.15],
+        [paths.shadowW, COLORS.whiteShadow, 1], [paths.shadowG, COLORS.greenShadow, 1],
+        [paths.faceWf, COLORS.white, 0.15], [paths.faceGf, COLORS.green, 0.15],
+        [paths.faceW, COLORS.white, 1], [paths.faceG, COLORS.green, 1],
+      ];
+      for (const [path, color, alpha] of fills) {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.fill(path);
+      }
+      ctx.fillStyle = COLORS.flash;
+      for (const c of flashes) {
+        ctx.globalAlpha = c.flash;
+        ctx.fillRect(Math.round(c.x), Math.round(c.y), s, s);
       }
       ctx.globalAlpha = 1;
     };
 
     const loop = (now: number) => {
       if (disposed) return;
+      acc += Math.min(250, now - last);
+      last = now;
+      // catch up in fixed steps (capped, so a long pause doesn't fast-forward)
+      let n = 0;
+      while (acc >= STEP && n < 8) {
+        update(now - start - (acc - STEP));
+        acc -= STEP;
+        n++;
+      }
+      if (n === 8) acc = 0;
       if (visible) draw(now);
       raf = requestAnimationFrame(loop);
     };

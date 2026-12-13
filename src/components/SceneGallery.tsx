@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { paintScene, sceneDataUrl, SCENES, type SceneId } from "@/lib/scenes";
+import { paintScene, prepareScene, sceneDataUrl, SCENES, type SceneId } from "@/lib/scenes";
 import { fontStack } from "@/lib/options";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
@@ -127,6 +127,11 @@ export default function SceneGallery() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [font, theme, src.code, src.lang]);
 
+  // The scene is read from a ref, so switching scenes doesn't rebuild the code window.
+  const stageScene = useRef<SceneId>(sel);
+  stageScene.current = sel;
+  const stageSize = useRef<{ w: number; h: number; k: number } | null>(null);
+
   const input = useMemo<RenderInput | null>(() => {
     if (!hl) return null;
     const s: Settings = {
@@ -137,7 +142,7 @@ export default function SceneGallery() {
       filename: src.filename,
       theme,
       font,
-      background: { kind: "scene", id: sel },
+      background: { kind: "scene", id: "warp" }, // replaced at draw time by the current scene
       liveBg: true,
       padding: 72,
       width: 680,
@@ -148,7 +153,7 @@ export default function SceneGallery() {
       mode: "image",
     };
     return { hl, s, fontStack: fontStack(font) };
-  }, [hl, base, sel, src.code, src.lang, src.filename, theme, font]);
+  }, [hl, base, src.code, src.lang, src.filename, theme, font]);
 
   // The stage: the window is drawn once, the scene underneath every frame.
   useEffect(() => {
@@ -167,8 +172,9 @@ export default function SceneGallery() {
     f.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawForeground(f, input, L);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stageSize.current = { w: L.W, h: L.H, k: dpr };
     const draw = (time?: number) => {
-      const frame = { ...input, time, loop: 12 };
+      const frame = { ...input, s: { ...input.s, background: { kind: "scene" as const, id: stageScene.current } }, time, loop: 12 };
       if (glass) return drawFrame(ctx, frame, L, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, L.W, L.H);
@@ -176,16 +182,21 @@ export default function SceneGallery() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(fg, 0, 0);
     };
-    if (reduce) return draw();
     let raf = 0;
     let seen = false;
+    let drawnScene: SceneId | null = null;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     io.observe(c);
-    draw(0);
     const t0 = performance.now();
+    // Only draws while on screen. With reduced motion it draws the still once per scene.
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      if (seen && !document.hidden) draw((now - t0) / 1000);
+      if (!seen || document.hidden) return;
+      if (!reduce) draw((now - t0) / 1000);
+      else if (drawnScene !== stageScene.current) {
+        drawnScene = stageScene.current;
+        draw();
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => {
@@ -256,6 +267,24 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
   const bar = useRef<HTMLSpanElement>(null);
   const origin = useRef({ x: 50, y: 50 });
   const AUTO_MS = 7000;
+  const theatreSize = useRef<{ w: number; h: number; k: number } | null>(null);
+
+  // Build a scene's layers ahead of time at the theatre's size, so switching to it is instant.
+  const prepare = (id: SceneId) => {
+    const z = theatreSize.current;
+    if (z && z.w > 0) prepareScene(id, z.w, z.h, z.k);
+  };
+
+  // After each switch (once the wipe is done), get the next and previous scenes ready.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const i = SCENES.findIndex((x) => x.id === sel);
+      prepare(SCENES[(i + 1) % SCENES.length].id);
+      prepare(SCENES[(i - 1 + SCENES.length) % SCENES.length].id);
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
 
   // One render loop for both canvases, paused off screen.
   useEffect(() => {
@@ -275,6 +304,7 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
         c.height = Math.round(r.height * k);
       }
       size = { w: r.width, h: r.height, k };
+      theatreSize.current = size;
     };
     const paint = (c: HTMLCanvasElement | null, id: SceneId, t?: number) => {
       if (!c) return;
@@ -430,6 +460,8 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
                   key={sc.id}
                   type="button"
                   onClick={(e) => go(sc.id, e)}
+                  onPointerEnter={() => prepare(sc.id)}
+                  onFocus={() => prepare(sc.id)}
                   title={sc.label}
                   aria-pressed={on}
                   className={`theatre-thumb relative h-[46px] w-[74px] shrink-0 overflow-hidden rounded-[9px] border-[1.5px] transition ${
