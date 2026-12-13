@@ -15,12 +15,14 @@ import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from "@/lib/s
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
 
-type Cat = "all" | "space" | "tech" | "nature" | "epic";
+type Cat = "all" | "space" | "tech" | "nature" | "light" | "anime" | "epic";
 const CATS: { id: Cat; label: string; color: string }[] = [
   { id: "all", label: "All", color: "#f3eff9" },
   { id: "space", label: "Space", color: "#8f6dff" },
   { id: "tech", label: "City & tech", color: "#59c9ff" },
   { id: "nature", label: "Nature", color: "#3ee68a" },
+  { id: "light", label: "Light", color: "#ffe08a" },
+  { id: "anime", label: "Anime", color: "#ff7ab8" },
   { id: "epic", label: "Epic", color: "#ff9a3c" },
 ];
 const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
@@ -28,11 +30,13 @@ const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
   warp: "space",
   galaxy: "space",
   wormhole: "space",
-  meteors: "space",
   city: "tech",
   circuit: "tech",
   pixel: "tech",
-  sakura: "nature",
+  sakura: "light",
+  planes: "light",
+  snowfall: "light",
+  bubbles: "light",
   sea: "nature",
   dunes: "nature",
   peaks: "nature",
@@ -40,17 +44,25 @@ const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
   storm: "epic",
   embers: "epic",
   comic: "epic",
+  rooftop: "anime",
+  neonrain: "anime",
+  cometsky: "anime",
+  dusktrain: "anime",
+  lanterns: "anime",
+  aura: "anime",
 };
 const BLURB: Record<SceneId, string> = {
   space: "Nebula clouds, twinkling stars and a ringed planet. A shooting star crosses now and then.",
   warp: "Stars stream past from the centre, like the jump to lightspeed.",
   galaxy: "A two-armed spiral galaxy, slowly turning.",
   wormhole: "Glowing rings rush toward you while sparks spiral out of a bright core.",
-  meteors: "Fiery meteors streak across a dusk sky above a dark ridge.",
   city: "A striped sunset, a skyline with flickering windows and a neon grid rushing at you.",
   circuit: "A dark circuit board with pulses of light racing along the traces.",
   pixel: "Pixel-art night: blinking stars, drifting clouds and rolling hills.",
   sakura: "Soft sky, drifting clouds and cherry-blossom petals falling past.",
+  planes: "A bright summer sky, fluffy clouds and paper planes gliding by with dotted trails.",
+  snowfall: "A soft winter dawn: snowy hills, frosted pines and snow drifting down.",
+  bubbles: "Pastel mint, lilac and peach, with shimmering soap bubbles floating up.",
   sea: "Sunset over the water, sparkling light and waves rolling in.",
   dunes: "Warm dunes, drifting clouds and sand blowing in the wind.",
   peaks: "Mountains under a moon, with stars and aurora ribbons waving.",
@@ -58,6 +70,12 @@ const BLURB: Record<SceneId, string> = {
   storm: "Rolling clouds, slanted rain and lightning cracking across the sky.",
   embers: "Glowing embers rise through drifting smoke over a fiery glow.",
   comic: "Bold rays turning behind halftone dots, straight out of a comic.",
+  rooftop: "A school rooftop at sunset, with blossom petals blowing past the railing.",
+  neonrain: "A rainy street at night, neon signs flickering and glowing on the wet road.",
+  cometsky: "A huge glowing sky, towering clouds and a comet trailing over a small town.",
+  dusktrain: "A train glides over an arched bridge as the sun sets on the water.",
+  lanterns: "Paper lanterns float up from a lake into the stars.",
+  aura: "A power-up: a blazing aura, speed lines, sparks and rocks lifting off the ground.",
 };
 
 const SAMPLE = {
@@ -335,6 +353,15 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
     go(SCENES[(i + d + SCENES.length) % SCENES.length].id, e);
   };
 
+  // keep the playing scene's thumbnail in view: centre it in the strip whenever it changes
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!el || !on) return;
+    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [sel]);
+
   const cat = CATS.find((c) => c.id === CAT_OF[sel])!;
   const idx = SCENES.findIndex((x) => x.id === sel);
   const name = label(sel);
@@ -395,7 +422,7 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
           <button type="button" onClick={(e) => step(-1, e)} className="theatre-arrow" aria-label="Previous scene">
             ‹
           </button>
-          <div className="scroll-thin flex flex-1 gap-2 overflow-x-auto py-1">
+          <div ref={strip} className="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto px-1 py-1">
             {SCENES.map((sc) => {
               const on = sc.id === sel;
               return (

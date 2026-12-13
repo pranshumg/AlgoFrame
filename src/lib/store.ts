@@ -1,6 +1,6 @@
 "use client";
 
-import { isScene, type SceneId } from "./scenes";
+import { isScene, RETIRED_SCENES, type SceneId } from "./scenes";
 import { create } from "zustand";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
@@ -39,6 +39,7 @@ export function cleanBackground(b: unknown): Background {
   if (x && x.kind === "gradient" && typeof x.id === "string") return { kind: "gradient", id: x.id };
   if (x && x.kind === "solid" && typeof x.color === "string" && /^#[0-9a-f]{3,8}$/i.test(x.color)) return { kind: "solid", color: x.color };
   if (x && x.kind === "scene" && isScene(x.id)) return { kind: "scene", id: x.id };
+  if (x && x.kind === "scene" && typeof x.id === "string" && RETIRED_SCENES[x.id]) return { kind: "scene", id: RETIRED_SCENES[x.id] };
   if (x && x.kind === "none") return { kind: "none" };
   return { kind: "gradient", id: "aurora" };
 }

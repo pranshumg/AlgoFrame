@@ -6,6 +6,7 @@ export const THEMES: { id: string; label: string }[] = [
   { id: "one-dark-pro", label: "One Dark Pro" },
   { id: "github-dark", label: "GitHub Dark" },
   { id: "github-light", label: "GitHub Light" },
+  { id: "mono-dark", label: "Black & White" },
   { id: "synthwave-84", label: "Synthwave '84" },
   { id: "night-owl", label: "Night Owl" },
   { id: "nord", label: "Nord" },
@@ -25,6 +26,7 @@ export const THEMES: { id: string; label: string }[] = [
   { id: "solarized-dark", label: "Solarized Dark" },
   { id: "solarized-light", label: "Solarized Light" },
   { id: "min-dark", label: "Min Dark" },
+  { id: "mono-light", label: "White & Black" },
 ];
 
 export const LANGUAGES: { id: string; label: string; exts: string[] }[] = [

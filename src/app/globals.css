@@ -1331,3 +1331,7 @@ input[type="range"].range::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .lm-left, .lm-right, .lm-cursor, .logo-shine::after, .logo-frame { animation: none; }
 }
+
+/* a horizontal strip you can still swipe or scroll, without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

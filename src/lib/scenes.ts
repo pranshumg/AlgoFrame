@@ -15,6 +15,9 @@ export type SceneId =
   | "warp"
   | "city"
   | "sakura"
+  | "planes"
+  | "snowfall"
+  | "bubbles"
   | "comic"
   | "peaks"
   | "sea"
@@ -25,8 +28,13 @@ export type SceneId =
   | "pixel"
   | "storm"
   | "wormhole"
-  | "meteors"
-  | "embers";
+  | "embers"
+  | "rooftop"
+  | "neonrain"
+  | "cometsky"
+  | "dusktrain"
+  | "lanterns"
+  | "aura";
 
 export const SCENES: { id: SceneId; label: string }[] = [
   { id: "space", label: "Deep space" },
@@ -36,6 +44,9 @@ export const SCENES: { id: SceneId; label: string }[] = [
   { id: "circuit", label: "Circuit" },
   { id: "pixel", label: "Pixel hills" },
   { id: "sakura", label: "Sakura sky" },
+  { id: "planes", label: "Paper planes" },
+  { id: "snowfall", label: "Snowfall" },
+  { id: "bubbles", label: "Bubbles" },
   { id: "sea", label: "Sunset sea" },
   { id: "dunes", label: "Desert dunes" },
   { id: "peaks", label: "Night peaks" },
@@ -43,11 +54,19 @@ export const SCENES: { id: SceneId; label: string }[] = [
   { id: "comic", label: "Comic burst" },
   { id: "storm", label: "Thunderstorm" },
   { id: "wormhole", label: "Wormhole" },
-  { id: "meteors", label: "Meteor shower" },
   { id: "embers", label: "Ember storm" },
+  { id: "rooftop", label: "Sakura rooftop" },
+  { id: "neonrain", label: "Neon rain" },
+  { id: "cometsky", label: "Comet sky" },
+  { id: "dusktrain", label: "Dusk train" },
+  { id: "lanterns", label: "Lantern festival" },
+  { id: "aura", label: "Power aura" },
 ];
 
 export const isScene = (id: unknown): id is SceneId => SCENES.some((s) => s.id === id);
+
+/** Scenes that were retired, and what old share links and presets should use instead. */
+export const RETIRED_SCENES: Record<string, SceneId> = { meteors: "cometsky" };
 
 function rng(seed: number) {
   return () => {
@@ -87,6 +106,16 @@ function glow(ctx: C, x: number, y: number, r: number, color: string) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color);
   g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/** Like glow, but fades to its own colour instead of transparent black, so it stays clean on light backgrounds. */
+function softGlow(ctx: C, x: number, y: number, r: number, color: string) {
+  if (r <= 0) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color.replace(/,\s*[\d.]+\)$/, ",0)"));
   ctx.fillStyle = g;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
@@ -417,7 +446,7 @@ const SCENE: Record<SceneId, Scene> = {
   sakura: {
     base(ctx, W, H) {
       fill(ctx, W, H, linear(ctx, 0, 0, 0, H, ["#7fb4ff", "#b9c8ff", "#ffd1e3", "#ffe8d6"]));
-      glow(ctx, W * 0.8, H * 0.2, Math.min(W, H) * 0.5, "rgba(255,255,240,0.65)");
+      softGlow(ctx, W * 0.8, H * 0.2, Math.min(W, H) * 0.5, "rgba(255,255,240,0.65)");
     },
     live(ctx, W, H, u, k) {
       const r = rng(31);
@@ -469,6 +498,204 @@ const SCENE: Record<SceneId, Scene> = {
         }
       };
       branch(-10, H * 0.05, 0.35, Math.min(W, H) * 0.28, 9 * u, 3);
+    },
+  },
+
+  /* ------------------------------------------------------------ light scenes */
+  planes: {
+    base(ctx, W, H) {
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, H, ["#4fa9f5", "#8ccdfb", "#d6eeff", "#fff4e4"]));
+      const m = Math.min(W, H);
+      softGlow(ctx, W * 0.82, H * 0.14, m * 0.55, "rgba(255,255,245,0.75)");
+      softGlow(ctx, W * 0.82, H * 0.14, m * 0.09, "rgba(255,255,255,1)");
+    },
+    live(ctx, W, H, u, k) {
+      const r = rng(801);
+      // big fluffy clouds drifting slowly
+      for (let i = 0; i < 7; i++) {
+        const cw = (0.18 + r() * 0.24) * W, y = H * (0.2 + r() * 0.7), period = 40 + r() * 30, off = r(), a = 0.55 + r() * 0.35;
+        const cx = k.frac(period, off) * (W + cw * 2) - cw;
+        cloud(ctx, cx, y + cw * 0.03, cw * 1.02, a * 0.25);
+        cloud(ctx, cx, y, cw, a);
+      }
+      // paper planes gliding left to right, each with a dotted trail
+      for (let i = 0; i < 5; i++) {
+        const y0 = H * (0.15 + r() * 0.65), period = 9 + r() * 7, off = r(), s = (22 + r() * 16) * u, bob = r();
+        const span = W + 320 * u;
+        const at = (f: number) => {
+          const x = f * span - 160 * u;
+          const y = y0 + Math.sin(TAU * (f * 2 + bob)) * 26 * u;
+          return [x, y] as const;
+        };
+        const f = k.frac(period, off);
+        // trail
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        for (let d = 1; d <= 14; d++) {
+          const ft = f - d * 0.012;
+          if (ft < 0) break;
+          const [tx, ty] = at(ft);
+          ctx.globalAlpha = 1 - d / 15;
+          ctx.beginPath();
+          ctx.arc(tx - s * 0.9, ty, 2 * u, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        const [x, y] = at(f), [x2, y2] = at(Math.min(1, f + 0.002));
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(y2 - y, x2 - x));
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(s, 0);
+        ctx.lineTo(-s * 0.8, -s * 0.55);
+        ctx.lineTo(-s * 0.45, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#d9e4f2";
+        ctx.beginPath();
+        ctx.moveTo(s, 0);
+        ctx.lineTo(-s * 0.45, 0);
+        ctx.lineTo(-s * 0.7, s * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(90,120,170,0.35)";
+        ctx.lineWidth = u;
+        ctx.beginPath();
+        ctx.moveTo(s, 0);
+        ctx.lineTo(-s * 0.45, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+    },
+  },
+
+  snowfall: {
+    base(ctx, W, H) {
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, H, ["#c9d6f2", "#e3e8f8", "#f8e6ef", "#fff6ee"]));
+      const m = Math.min(W, H);
+      softGlow(ctx, W * 0.3, H * 0.62, m * 0.6, "rgba(255,225,230,0.7)");
+      // far hills
+      ctx.fillStyle = "#bccbe8";
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.66);
+      ctx.quadraticCurveTo(W * 0.25, H * 0.54, W * 0.5, H * 0.64);
+      ctx.quadraticCurveTo(W * 0.78, H * 0.72, W, H * 0.58);
+      ctx.lineTo(W, H);
+      ctx.fill();
+    },
+    live(ctx, W, H, u, k) {
+      const r = rng(811);
+      const n = Math.round((W * H) / 5200), span = H + 30 * u;
+      for (let i = 0; i < n; i++) {
+        const depth = r(), x0 = r() * W, y0 = r() * span, period = 6 + (1 - depth) * 8 + r() * 3, off = r(), sway = r();
+        const s = (1 + depth * 3.2) * u;
+        const f = k.frac(period, off);
+        const y = ((y0 + f * span) % span) - 15 * u;
+        const x = x0 + Math.sin(TAU * (f * 2 + sway)) * (10 + depth * 14) * u;
+        ctx.globalAlpha = 0.55 + depth * 0.45;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x, y, s, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(140,160,205,0.35)";
+        ctx.lineWidth = 0.7 * u;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    },
+    top(ctx, W, H, u) {
+      const r = rng(812);
+      // near snowy hill
+      ctx.fillStyle = "#f4f6fc";
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.8);
+      ctx.quadraticCurveTo(W * 0.35, H * 0.7, W * 0.62, H * 0.82);
+      ctx.quadraticCurveTo(W * 0.85, H * 0.9, W, H * 0.8);
+      ctx.lineTo(W, H);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(160,175,215,0.5)";
+      ctx.lineWidth = 2 * u;
+      ctx.stroke();
+      // frosted pines in two clusters
+      const pine = (x: number, base: number, h: number) => {
+        const w = h * 0.42;
+        ctx.fillStyle = "#7f9cbf";
+        ctx.fillRect(x - w * 0.06, base - h * 0.12, w * 0.12, h * 0.14);
+        for (let t = 0; t < 3; t++) {
+          const ty = base - h * 0.12 - t * h * 0.28, tw = w * (1 - t * 0.25);
+          ctx.fillStyle = "#6f8fb5";
+          ctx.beginPath();
+          ctx.moveTo(x, ty - h * 0.42);
+          ctx.lineTo(x + tw / 2, ty);
+          ctx.lineTo(x - tw / 2, ty);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(x, ty - h * 0.42);
+          ctx.lineTo(x + tw * 0.22, ty - h * 0.22);
+          ctx.lineTo(x + tw * 0.05, ty - h * 0.24);
+          ctx.lineTo(x - tw * 0.12, ty - h * 0.18);
+          ctx.lineTo(x - tw * 0.24, ty - h * 0.24);
+          ctx.closePath();
+          ctx.fill();
+        }
+      };
+      for (const [cx, spread] of [[0.1, 0.16], [0.86, 0.14]] as const) {
+        for (let i = 0; i < 5; i++) {
+          const x = W * (cx + (r() - 0.5) * spread), h = (0.14 + r() * 0.12) * H;
+          pine(x, H * (0.86 + r() * 0.06), h);
+        }
+      }
+    },
+  },
+
+  bubbles: {
+    base(ctx, W, H) {
+      fill(ctx, W, H, linear(ctx, 0, 0, W, H, ["#c4f1e4", "#dfe3ff", "#ffe0ee", "#ffeedd"]));
+    },
+    live(ctx, W, H, u, k) {
+      const m = Math.min(W, H);
+      // soft colour blobs drifting around
+      const blobs: [number, number, string][] = [
+        [0.2, 0.3, "rgba(140,235,205,0.55)"],
+        [0.78, 0.25, "rgba(200,180,255,0.5)"],
+        [0.6, 0.8, "rgba(255,190,215,0.55)"],
+      ];
+      blobs.forEach(([bx, by, col], i) => {
+        softGlow(ctx, W * bx + k.wave(20, i * 0.3) * W * 0.06, H * by + k.wave(16, i * 0.21) * H * 0.06, m * 0.6, col);
+      });
+      const r = rng(821);
+      const n = Math.max(30, Math.round((W * H) / 26000));
+      for (let i = 0; i < n; i++) {
+        const x0 = r() * W, rad = (10 + Math.pow(r(), 2) * 46) * u, period = 8 + r() * 8, off = r(), sway = r(), hue = r() * 360;
+        const f = k.frac(period, off);
+        const y = H + rad - f * (H + rad * 2);
+        const x = x0 + Math.sin(TAU * (f * 2 + sway)) * 16 * u;
+        // body
+        const g = ctx.createRadialGradient(x, y, rad * 0.2, x, y, rad);
+        g.addColorStop(0, "rgba(255,255,255,0.04)");
+        g.addColorStop(0.85, "rgba(255,255,255,0.18)");
+        g.addColorStop(1, "rgba(255,255,255,0.45)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, rad, 0, TAU);
+        ctx.fill();
+        // shimmering rim
+        const rim = ctx.createLinearGradient(x - rad, y - rad, x + rad, y + rad);
+        rim.addColorStop(0, `hsla(${hue},90%,70%,0.75)`);
+        rim.addColorStop(0.5, `hsla(${(hue + 120) % 360},90%,70%,0.6)`);
+        rim.addColorStop(1, `hsla(${(hue + 240) % 360},90%,70%,0.75)`);
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = Math.max(1, rad * 0.06);
+        ctx.stroke();
+        // highlight
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.beginPath();
+        ctx.ellipse(x - rad * 0.38, y - rad * 0.42, rad * 0.22, rad * 0.11, -0.6, 0, TAU);
+        ctx.fill();
+      }
     },
   },
 
@@ -804,51 +1031,6 @@ const SCENE: Record<SceneId, Scene> = {
     },
   },
 
-  /* ------------------------------------------------------------ meteor shower */
-  meteors: {
-    base(ctx, W, H) {
-      fill(ctx, W, H, linear(ctx, 0, 0, 0, H, ["#0a0618", "#2a0f3a", "#7a2a3a", "#e0703a"]));
-    },
-    live(ctx, W, H, u, k) {
-      stars(ctx, W, H, u, 91, 3000, k, H * 0.6);
-      const r = rng(93);
-      for (let i = 0; i < 14; i++) {
-        const period = 2.5 + r() * 3, off = r();
-        const sx = W * (0.1 + r() * 1.1), sy = -H * 0.1 - r() * H * 0.2;
-        const len = (0.12 + r() * 0.15) * Math.hypot(W, H), size = (1.5 + r() * 2.5) * u;
-        const f = k.frac(period, off);
-        if (f > 0.55) continue; // rest between passes
-        const q = f / 0.55;
-        const x = sx - q * W * 0.9, y = sy + q * H * 1.2;
-        const dx = W * 0.9, dy = H * 1.2, dl = Math.hypot(dx, dy);
-        const tx = x + (dx / dl) * len, ty = y - (dy / dl) * len;
-        const g = ctx.createLinearGradient(x, y, tx, ty);
-        g.addColorStop(0, "rgba(255,240,200,1)");
-        g.addColorStop(0.2, "rgba(255,150,70,0.8)");
-        g.addColorStop(1, "rgba(255,80,40,0)");
-        ctx.strokeStyle = g;
-        ctx.lineWidth = size * 1.6;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        glow(ctx, x, y, size * 7, "rgba(255,200,120,0.7)");
-      }
-    },
-    top(ctx, W, H) {
-      // dark ridge line
-      const r = rng(95);
-      ctx.fillStyle = "#0c0510";
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += W / 40) ctx.lineTo(x, H * (0.86 - r() * 0.05 - 0.04 * Math.sin((x / W) * 5)));
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-    },
-  },
-
   /* ------------------------------------------------------------ ember storm */
   embers: {
     base(ctx, W, H) {
@@ -880,11 +1062,632 @@ const SCENE: Record<SceneId, Scene> = {
         ctx.fill();
       }
     },
+  },  /* ------------------------------------------------ anime-style scenes (original art) */
+  rooftop: {
+    base(ctx, W, H, u) {
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, H * 0.86, ["#2b1d4f", "#7b3f8f", "#ff7a8a", "#ffc38a"]));
+      const m = Math.min(W, H);
+      glow(ctx, W * 0.32, H * 0.74, m * 0.45, "rgba(255,214,160,0.75)");
+      ctx.fillStyle = "#ffe6bf";
+      ctx.beginPath();
+      ctx.arc(W * 0.32, H * 0.74, m * 0.075, 0, TAU);
+      ctx.fill();
+      // far skyline, then a nearer one
+      const r = rng(201);
+      for (const [col, top, h, lit] of [["#6a3a72", 0.66, 0.16, "rgba(255,210,150,0.35)"], ["#43264f", 0.72, 0.2, "rgba(255,200,130,0.6)"]] as const) {
+        let x = -10 * u;
+        while (x < W) {
+          const bw = (26 + r() * 64) * u, bh = H * (h * (0.35 + r()));
+          const y = H * top + H * 0.14 - bh;
+          ctx.fillStyle = col;
+          ctx.fillRect(x, y, bw, H - y);
+          for (let wy = y + 8 * u; wy < H * 0.86; wy += 11 * u)
+            for (let wx = x + 5 * u; wx < x + bw - 6 * u; wx += 9 * u) {
+              const on = r() > 0.82;
+              if (on) {
+                ctx.fillStyle = lit;
+                ctx.fillRect(wx, wy, 3.5 * u, 5 * u);
+              }
+            }
+          x += bw + r() * 6 * u;
+        }
+      }
+    },
+    live(ctx, W, H, u, k) {
+      const r = rng(202);
+      for (let i = 0; i < 5; i++) {
+        const cw = (0.16 + r() * 0.2) * W;
+        const cx = k.frac(36 + r() * 20, r()) * (W + cw * 2) - cw;
+        cloud(ctx, cx, H * (0.1 + r() * 0.35), cw, 0.12 + r() * 0.14);
+      }
+      // petals blown across the roof by the wind
+      const n = Math.round((W * H) / 11000);
+      const sx = W + 40 * u, sy = H + 40 * u;
+      for (let i = 0; i < n; i++) {
+        const x0 = r() * sx, y0 = r() * sy, s = (2.5 + r() * 4.5) * u, period = 6 + r() * 5, off = r(), pink = r() > 0.5, a = 0.6 + r() * 0.4;
+        const f = k.frac(period, off);
+        const x = ((x0 + f * sx) % sx) - 20 * u;
+        const y = ((y0 + f * sy) % sy) - 20 * u + Math.sin(TAU * (f * 3 + off)) * 10 * u;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(TAU * k.frac(period / 3, off));
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pink ? "#ffc9dd" : "#ff9fc4";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s, s * 0.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    },
+    top(ctx, W, H, u) {
+      const dark = "#1b1026";
+      // roof slab and railing
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, H * 0.87, W, H);
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3.5 * u;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.8);
+      ctx.lineTo(W, H * 0.8);
+      ctx.moveTo(0, H * 0.835);
+      ctx.lineTo(W, H * 0.835);
+      for (let x = 12 * u; x < W; x += 34 * u) {
+        ctx.moveTo(x, H * 0.8);
+        ctx.lineTo(x, H * 0.87);
+      }
+      ctx.stroke();
+      // water tank on the right
+      const tx = W * 0.84, tw = Math.min(W, H) * 0.13, ty = H * 0.62;
+      ctx.fillStyle = dark;
+      ctx.fillRect(tx, ty, tw, tw * 0.85);
+      ctx.beginPath();
+      ctx.ellipse(tx + tw / 2, ty, tw / 2, tw * 0.12, 0, 0, TAU);
+      ctx.fill();
+      ctx.lineWidth = 3 * u;
+      ctx.beginPath();
+      ctx.moveTo(tx + tw * 0.15, ty + tw * 0.85);
+      ctx.lineTo(tx + tw * 0.05, H * 0.87);
+      ctx.moveTo(tx + tw * 0.85, ty + tw * 0.85);
+      ctx.lineTo(tx + tw * 0.95, H * 0.87);
+      ctx.stroke();
+      // a blossom branch reaching in from the top right
+      const r = rng(203);
+      ctx.strokeStyle = "#3a2034";
+      ctx.lineCap = "round";
+      const branch = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
+        const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        for (let j = 0; j < 7; j++) {
+          const t = r(), pink = r() > 0.5, ox = (r() - 0.5) * 20 * u, oy = (r() - 0.5) * 20 * u, rad = (3.5 + r() * 4.5) * u;
+          ctx.fillStyle = pink ? "#ffb8d2" : "#ff8db6";
+          ctx.beginPath();
+          ctx.arc(x + (x2 - x) * t + ox, y + (y2 - y) * t + oy, rad, 0, TAU);
+          ctx.fill();
+        }
+        if (depth > 0) {
+          const a1 = a - 0.35 - r() * 0.3, a2 = a + 0.3 + r() * 0.3;
+          branch(x2, y2, a1, len * 0.68, w * 0.65, depth - 1);
+          branch(x2, y2, a2, len * 0.6, w * 0.6, depth - 1);
+        }
+      };
+      branch(W + 10 * u, H * 0.02, Math.PI - 0.45, Math.min(W, H) * 0.26, 9 * u, 3);
+    },
   },
+
+  neonrain: {
+    base(ctx, W, H, u) {
+      const hz = H * 0.7;
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, hz, ["#04050d", "#0d1030", "#22123a"]));
+      glow(ctx, W * 0.5, hz, Math.max(W, H) * 0.45, "rgba(255,60,140,0.18)");
+      // buildings: tall on the edges, lower toward the vanishing point in the middle
+      const r = rng(301);
+      let x = -8 * u;
+      while (x < W) {
+        const bw = (40 + r() * 70) * u, edge = Math.abs(x + bw / 2 - W / 2) / (W / 2);
+        const bh = hz * (0.25 + edge * 0.7 + r() * 0.12);
+        ctx.fillStyle = edge > 0.5 ? "#080914" : "#0e0f22";
+        ctx.fillRect(x, hz - bh, bw, bh);
+        for (let wy = hz - bh + 10 * u; wy < hz - 6 * u; wy += 13 * u)
+          for (let wx = x + 6 * u; wx < x + bw - 8 * u; wx += 11 * u) {
+            const on = r() > 0.86, warm = r() > 0.5;
+            if (on) {
+              ctx.fillStyle = warm ? "rgba(255,200,140,0.35)" : "rgba(140,190,255,0.3)";
+              ctx.fillRect(wx, wy, 4 * u, 6 * u);
+            }
+          }
+        x += bw;
+      }
+      // wet street
+      ctx.fillStyle = linear(ctx, 0, hz, 0, H, ["#10102a", "#05050c"]);
+      ctx.fillRect(0, hz, W, H - hz);
+      for (const s of neonSigns(W, H, u)) {
+        // the sign itself
+        glow(ctx, s.x + s.w / 2, s.y + s.h / 2, Math.max(s.w, s.h) * 1.2, s.glow);
+        ctx.fillStyle = s.col;
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        for (let i = 0; i < s.bars; i++) ctx.fillRect(s.x + s.w * 0.22, s.y + s.h * (0.12 + i * (0.8 / s.bars)), s.w * 0.56, s.h * (0.45 / s.bars));
+        // its reflection on the wet road: broken streaks that fade toward the viewer
+        const rx = s.x + s.w / 2, top = hz + (hz - (s.y + s.h)) * 0.25;
+        for (let yy = top; yy < H; yy += 5 * u) {
+          const t = (yy - top) / (H - top);
+          const w = s.w * (0.7 + t * 0.9) * (0.6 + 0.4 * Math.sin(yy * 0.37));
+          ctx.globalAlpha = 0.55 * (1 - t);
+          ctx.fillStyle = s.col;
+          ctx.fillRect(rx - w / 2, yy, w, 2 * u);
+        }
+        ctx.globalAlpha = 1;
+      }
+    },
+    live(ctx, W, H, u, k) {
+      const hz = H * 0.7;
+      // flickering signs
+      for (const s of neonSigns(W, H, u)) {
+        const fl = k.wave(s.period, s.off);
+        if (s.flicker && fl > 0.8) {
+          ctx.fillStyle = "rgba(4,5,13,0.75)";
+          ctx.fillRect(s.x - 1, s.y - 1, s.w + 2, s.h + 2);
+        } else glow(ctx, s.x + s.w / 2, s.y + s.h / 2, Math.max(s.w, s.h) * (1.6 + 0.3 * fl), s.glow.replace(/[\d.]+\)$/, "0.16)"));
+      }
+      const r = rng(302);
+      // rain
+      const n = Math.round((W * H) / 2600), span = H + 60 * u;
+      ctx.strokeStyle = "rgba(190,205,255,0.32)";
+      ctx.lineWidth = Math.max(1, u);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x0 = r() * (W + H * 0.2), y0 = r() * span, len = (12 + r() * 20) * u, period = 0.7 + r() * 0.6, off = r();
+        const y = ((y0 + k.frac(period, off) * span) % span) - 30 * u;
+        const x = x0 - y * 0.18;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - len * 0.18, y + len);
+      }
+      ctx.stroke();
+      // ripples on the road
+      for (let i = 0; i < 30; i++) {
+        const x = r() * W, y = hz + r() * (H - hz), period = 0.8 + r() * 0.8, off = r();
+        const f = k.frac(period, off), depth = (y - hz) / (H - hz);
+        ctx.strokeStyle = `rgba(200,210,255,${(1 - f) * 0.35})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, (2 + f * 14) * u * (0.5 + depth), (0.6 + f * 3.5) * u * (0.5 + depth), 0, 0, TAU);
+        ctx.stroke();
+      }
+    },
+  },
+
+  cometsky: {
+    base(ctx, W, H, u) {
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, H * 0.82, ["#081640", "#1b3f94", "#3f8fd6", "#9fd0ee", "#ffd6a8", "#ff9a6e"]));
+      const m = Math.min(W, H);
+      glow(ctx, W * 0.62, H * 0.8, m * 0.7, "rgba(255,200,150,0.55)");
+      // towering cumulus clouds: puffs clustered into heaps, warm on top, lavender underneath
+      const r = rng(401);
+      const heaps = Math.max(5, Math.round(W / (m * 0.32)));
+      for (let h = 0; h < heaps; h++) {
+        const hx = (h + 0.3 + r() * 0.4) * (W / heaps), base = H * (0.7 + r() * 0.06), size = m * (0.11 + r() * 0.09);
+        const puffs: [number, number, number][] = [];
+        for (let i = 0; i < 16; i++) {
+          const t = r(), spread = (1 - t * 0.7) * size * 1.5;
+          puffs.push([hx + (r() - 0.5) * spread * 2, base - t * size * 1.9, size * (0.32 + r() * 0.3) * (1 - t * 0.45)]);
+        }
+        const top = base - size * 2.3;
+        const g = ctx.createLinearGradient(0, top, 0, base + size * 0.3);
+        g.addColorStop(0, "#fff3ea");
+        g.addColorStop(0.45, "#ffd2c4");
+        g.addColorStop(0.8, "#c8a6d6");
+        g.addColorStop(1, "#8f86c8");
+        ctx.fillStyle = g;
+        for (const [x, y, rad] of puffs) {
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = linear(ctx, 0, H * 0.7, 0, H * 0.85, ["rgba(143,134,200,0)", "#a98fc6"]);
+      ctx.fillRect(0, H * 0.7, W, H * 0.15);
+    },
+    live(ctx, W, H, u, k) {
+      const m = Math.min(W, H);
+      stars(ctx, W, H, u, 402, 2400, k, H * 0.42);
+      // soft light rays from the horizon, gently breathing
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const sx = W * 0.62, sy = H * 0.82;
+      for (let i = 0; i < 9; i++) {
+        const a = -Math.PI / 2 + (i - 4) * 0.17, a2 = a + 0.06;
+        const alpha = 0.018 + 0.016 * (0.5 + 0.5 * k.wave(5 + i, i * 0.13));
+        ctx.fillStyle = `rgba(255,230,200,${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(a) * H * 1.2, sy + Math.sin(a) * H * 1.2);
+        ctx.lineTo(sx + Math.cos(a2) * H * 1.2, sy + Math.sin(a2) * H * 1.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // the big comet: a bright head and two long tails that shimmer
+      const hx = W * 0.3, hy = H * 0.22, tx = W * 0.92, ty = -H * 0.05;
+      const sh = 0.85 + 0.15 * k.wave(3);
+      for (const [off, col, wdt] of [[0, "rgba(170,225,255,", 7], [0.05, "rgba(255,190,230,", 4]] as const) {
+        const g = ctx.createLinearGradient(hx, hy, tx, ty + off * H);
+        g.addColorStop(0, col + 0.9 * sh + ")");
+        g.addColorStop(1, col + "0)");
+        ctx.strokeStyle = g;
+        ctx.lineWidth = wdt * u;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 + off * H * 2, tx, ty + off * H * 3);
+        ctx.stroke();
+      }
+      glow(ctx, hx, hy, m * 0.09 * sh, "rgba(200,240,255,0.8)");
+      glow(ctx, hx, hy, m * 0.025, "rgba(255,255,255,1)");
+      ctx.restore();
+      // a few shooting stars
+      const r = rng(403);
+      for (let i = 0; i < 3; i++) {
+        const x0 = W * (0.2 + r() * 0.7), y0 = H * (0.02 + r() * 0.2), period = 3 + r() * 3, off = r();
+        const f = k.frac(period, off);
+        if (f < 0.18) {
+          const t = f / 0.18, len = 90 * u;
+          const x = x0 - t * 160 * u, y = y0 + t * 70 * u;
+          ctx.strokeStyle = `rgba(255,255,255,${Math.sin(t * Math.PI) * 0.9})`;
+          ctx.lineWidth = 1.6 * u;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + len, y - len * 0.44);
+          ctx.stroke();
+        }
+      }
+    },
+    top(ctx, W, H, u) {
+      const dark = "#12152e";
+      // hills and a small town
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.84);
+      ctx.quadraticCurveTo(W * 0.2, H * 0.78, W * 0.42, H * 0.86);
+      ctx.quadraticCurveTo(W * 0.7, H * 0.92, W, H * 0.83);
+      ctx.lineTo(W, H);
+      ctx.fill();
+      const r = rng(404);
+      for (let x = W * 0.38; x < W * 0.74; ) {
+        const bw = (10 + r() * 18) * u, bh = (8 + r() * 22) * u, lit = r() > 0.4;
+        const base = H * 0.885;
+        ctx.fillStyle = dark;
+        ctx.fillRect(x, base - bh, bw, bh + 10 * u);
+        if (lit) {
+          ctx.fillStyle = "rgba(255,210,140,0.8)";
+          ctx.fillRect(x + bw * 0.35, base - bh * 0.6, 2.5 * u, 3 * u);
+        }
+        x += bw + 2 * u;
+      }
+      // a power pole and its sagging wires, very anime
+      const px = W * 0.86, ptop = H * 0.48;
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 6 * u;
+      ctx.beginPath();
+      ctx.moveTo(px, H);
+      ctx.lineTo(px, ptop);
+      ctx.moveTo(px - 30 * u, ptop + 18 * u);
+      ctx.lineTo(px + 30 * u, ptop + 18 * u);
+      ctx.moveTo(px - 22 * u, ptop + 40 * u);
+      ctx.lineTo(px + 22 * u, ptop + 40 * u);
+      ctx.stroke();
+      ctx.lineWidth = 1.4 * u;
+      for (const [dx, dy] of [[-30, 18], [30, 18], [-22, 40], [22, 40]]) {
+        ctx.beginPath();
+        ctx.moveTo(px + dx * u, ptop + dy * u);
+        ctx.quadraticCurveTo(px * 0.5, ptop + dy * u + H * 0.1, -10, ptop + dy * u + H * 0.02);
+        ctx.stroke();
+      }
+    },
+  },
+
+  dusktrain: {
+    base(ctx, W, H, u) {
+      const hz = H * 0.62, m = Math.min(W, H);
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, hz, ["#1c1440", "#5e2c6e", "#e2566a", "#ffb36b"]));
+      glow(ctx, W * 0.62, hz, m * 0.6, "rgba(255,190,120,0.6)");
+      ctx.fillStyle = "#ffdca4";
+      ctx.beginPath();
+      ctx.arc(W * 0.62, hz - m * 0.02, m * 0.12, Math.PI, TAU);
+      ctx.fill();
+      // far hills
+      ctx.fillStyle = "#3a1c46";
+      ctx.beginPath();
+      ctx.moveTo(0, hz);
+      for (let x = 0; x <= W; x += W / 12) ctx.lineTo(x, hz - (Math.sin(x / W * 9) * 0.5 + 0.7) * H * 0.04);
+      ctx.lineTo(W, hz);
+      ctx.fill();
+      // water
+      ctx.fillStyle = linear(ctx, 0, hz, 0, H, ["#7a3a5e", "#3b1c40", "#160b22"]);
+      ctx.fillRect(0, hz, W, H - hz);
+    },
+    live(ctx, W, H, u, k) {
+      const hz = H * 0.62, m = Math.min(W, H);
+      // shimmering sun path on the water
+      const r = rng(501);
+      for (let i = 0; i < 40; i++) {
+        const y = hz + 4 * u + Math.pow(r(), 1.4) * (H - hz), spread = (y - hz) / (H - hz);
+        const w = (12 + r() * 40) * u * (0.5 + spread), x = W * 0.62 + (r() - 0.5) * m * 0.22 * (0.4 + spread);
+        const a = 0.25 + 0.35 * (0.5 + 0.5 * k.wave(1.2 + r() * 1.5, r()));
+        ctx.fillStyle = `rgba(255,214,160,${a * (1 - spread * 0.6)})`;
+        ctx.fillRect(x - w / 2, y, w, 2 * u);
+      }
+      // the train crossing the bridge
+      const deck = H * 0.5, th = m * 0.048, cars = 5, carW = Math.max(W * 0.11, th * 4.2), gap = 5 * u;
+      const L = cars * (carW + gap);
+      const x0 = k.frac(16) * (W + L) - L;
+      for (let c = 0; c < cars; c++) {
+        const x = x0 + c * (carW + gap), y = deck - th;
+        ctx.fillStyle = "#170c22";
+        ctx.beginPath();
+        ctx.roundRect(x, y, carW, th, c === cars - 1 ? [th * 0.2, th * 0.7, th * 0.2, th * 0.2] : th * 0.18);
+        ctx.fill();
+        for (let wx = x + th * 0.35; wx < x + carW - th * 0.55; wx += th * 0.62) {
+          glow(ctx, wx + th * 0.2, y + th * 0.42, th * 0.7, "rgba(255,200,120,0.35)");
+          ctx.fillStyle = "#ffd98a";
+          ctx.fillRect(wx, y + th * 0.25, th * 0.38, th * 0.32);
+        }
+        // pantograph
+        ctx.strokeStyle = "#170c22";
+        ctx.lineWidth = 1.5 * u;
+        ctx.beginPath();
+        ctx.moveTo(x + carW * 0.4, y);
+        ctx.lineTo(x + carW * 0.5, y - th * 0.45);
+        ctx.lineTo(x + carW * 0.6, y);
+        ctx.stroke();
+      }
+      // overhead wire
+      ctx.strokeStyle = "rgba(23,12,34,0.8)";
+      ctx.lineWidth = 1.2 * u;
+      ctx.beginPath();
+      ctx.moveTo(0, deck - th * 1.5);
+      ctx.lineTo(W, deck - th * 1.5);
+      ctx.stroke();
+    },
+    top(ctx, W, H, u) {
+      const deck = H * 0.5, hz = H * 0.62, m = Math.min(W, H), dark = "#170c22";
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, deck, W, m * 0.018);
+      // arches and piers under the deck, with their reflections
+      const span = Math.max(W / 6, m * 0.3);
+      for (let x = -span * 0.3; x < W + span; x += span) {
+        ctx.fillRect(x - 5 * u, deck, 10 * u, hz - deck + 4 * u);
+        ctx.strokeStyle = dark;
+        ctx.lineWidth = 4 * u;
+        ctx.beginPath();
+        ctx.ellipse(x + span / 2, hz, span / 2, (hz - deck) * 0.92, 0, Math.PI, TAU);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(23,12,34,0.35)";
+        ctx.fillRect(x - 5 * u, hz, 10 * u, (hz - deck) * 1.4);
+        ctx.fillStyle = dark;
+        for (let p = x + span * 0.12; p < x + span * 0.9; p += span * 0.13) {
+          const t = (p - x) / span, yArc = hz - Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2))) * (hz - deck) * 0.92;
+          ctx.fillRect(p - 1.2 * u, deck, 2.4 * u, yArc - deck);
+        }
+      }
+    },
+  },
+
+  lanterns: {
+    base(ctx, W, H, u) {
+      const hz = H * 0.7;
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, hz, ["#040714", "#101a3c", "#2b2352", "#55304f"]));
+      glow(ctx, W * 0.5, hz, Math.max(W, H) * 0.5, "rgba(255,150,80,0.22)");
+      ctx.fillStyle = linear(ctx, 0, hz, 0, H, ["#2a1c38", "#0a0812"]);
+      ctx.fillRect(0, hz, W, H - hz);
+      // far shore
+      ctx.fillStyle = "#0b0a18";
+      ctx.beginPath();
+      ctx.moveTo(0, hz + 2 * u);
+      for (let x = 0; x <= W; x += W / 10) ctx.lineTo(x, hz - (0.4 + 0.6 * Math.abs(Math.sin(x / W * 5.3))) * H * 0.035);
+      ctx.lineTo(W, hz + 2 * u);
+      ctx.fill();
+    },
+    live(ctx, W, H, u, k) {
+      const hz = H * 0.7;
+      stars(ctx, W, H, u, 601, 2600, k, H * 0.5);
+      const r = rng(602);
+      const n = Math.max(34, Math.round((W * H) / 30000));
+      for (let i = 0; i < n; i++) {
+        const x0 = r() * W, depth = r(), period = 12 + r() * 10, off = r(), sway = r();
+        const s = (5 + depth * 13) * u;
+        const f = k.frac(period, off);
+        const y = hz - f * H * (0.78 + depth * 0.15);
+        const x = x0 + Math.sin(TAU * (f * 2 + sway)) * 14 * u;
+        const a = Math.min(1, f * 6) * (1 - f * 0.55);
+        const draw = (yy: number, alpha: number, squash: number) => {
+          glow(ctx, x, yy, s * 3.2, `rgba(255,150,60,${0.5 * alpha})`);
+          const g = ctx.createLinearGradient(0, yy - s, 0, yy + s);
+          g.addColorStop(0, `rgba(255,226,150,${alpha})`);
+          g.addColorStop(1, `rgba(255,110,50,${alpha})`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(x - s * 0.62, yy - s * squash);
+          ctx.lineTo(x + s * 0.62, yy - s * squash);
+          ctx.lineTo(x + s * 0.45, yy + s * squash);
+          ctx.lineTo(x - s * 0.45, yy + s * squash);
+          ctx.closePath();
+          ctx.fill();
+        };
+        draw(y, a, 1);
+        const ry = 2 * hz - y;
+        if (ry < H) draw(ry, a * 0.22 * (1 - (ry - hz) / (H - hz)), 0.6);
+      }
+    },
+    top(ctx, W, H, u) {
+      // pine silhouettes on both shores
+      const hz = H * 0.7, r = rng(603);
+      ctx.fillStyle = "#06050d";
+      for (const side of [0, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const x = side ? W - (r() * W * 0.18) : r() * W * 0.18, h = (0.12 + r() * 0.16) * H, w = h * 0.36;
+          ctx.beginPath();
+          ctx.moveTo(x, hz - h);
+          ctx.lineTo(x + w / 2, hz + 2 * u);
+          ctx.lineTo(x - w / 2, hz + 2 * u);
+          ctx.fill();
+        }
+      }
+    },
+  },
+
+  aura: {
+    base(ctx, W, H, u) {
+      fill(ctx, W, H, linear(ctx, 0, 0, 0, H, ["#05040c", "#0c0a20", "#150d2c"]));
+      const cx = W / 2, gy = H * 0.84, m = Math.min(W, H);
+      glow(ctx, cx, H * 0.6, m * 0.9, "rgba(70,130,255,0.22)");
+      // cracked ground
+      ctx.fillStyle = "#0a0816";
+      ctx.fillRect(0, gy, W, H - gy);
+      ctx.fillStyle = "#07060f";
+      ctx.beginPath();
+      ctx.ellipse(cx, gy + 6 * u, m * 0.34, m * 0.05, 0, 0, TAU);
+      ctx.fill();
+      const r = rng(701);
+      ctx.strokeStyle = "rgba(120,180,255,0.4)";
+      ctx.lineWidth = 1.6 * u;
+      for (let i = 0; i < 14; i++) {
+        const side = r() > 0.5 ? 1 : -1;
+        let x = cx + side * m * 0.05, y = gy + (r() * 10 - 2) * u;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let j = 0; j < 6; j++) {
+          x += side * (14 + r() * 30) * u;
+          y += (r() - 0.35) * 8 * u;
+          ctx.lineTo(x, Math.max(gy, y));
+        }
+        ctx.stroke();
+      }
+    },
+    live(ctx, W, H, u, k) {
+      const cx = W / 2, cy = H * 0.7, m = Math.min(W, H);
+      const r = rng(702);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      // speed lines rushing outward
+      ctx.lineCap = "round";
+      for (let i = 0; i < 80; i++) {
+        const a = r() * TAU, period = 0.8 + r() * 0.9, off = r(), len = (0.08 + r() * 0.2) * m;
+        const f = k.frac(period, off), d = m * (0.28 + f * 0.9);
+        ctx.strokeStyle = `rgba(200,225,255,${(1 - f) * 0.3})`;
+        ctx.lineWidth = (1 + r() * 2) * u;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7);
+        ctx.lineTo(cx + Math.cos(a) * (d + len), cy + Math.sin(a) * (d + len) * 0.7);
+        ctx.stroke();
+      }
+      // the aura's body, so the flames have no gap in the middle
+      {
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy - m * 0.08, m * 0.24);
+        g.addColorStop(0, "rgba(170,220,255,0.75)");
+        g.addColorStop(0.55, "rgba(90,150,255,0.4)");
+        g.addColorStop(1, "rgba(60,90,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - m * 0.08, m * 0.16, m * 0.24, 0, 0, TAU);
+        ctx.fill();
+      }
+      // flame tongues of the aura
+      for (let i = 0; i < 30; i++) {
+        const a = -Math.PI / 2 + (r() - 0.5) * Math.PI * 0.8, period = 0.5 + r() * 0.6, off = r(), wide = 0.05 + r() * 0.07;
+        const h = m * (0.22 + r() * 0.22) * (0.75 + 0.25 * k.wave(period, off));
+        const bx = cx + Math.cos(a) * m * 0.06, by = cy + Math.sin(a) * m * 0.06;
+        const tx = cx + Math.cos(a) * h, ty = cy + Math.sin(a) * h - h * 0.25;
+        const nx = -Math.sin(a) * m * wide, ny = Math.cos(a) * m * wide;
+        const g = ctx.createLinearGradient(bx, by, tx, ty);
+        g.addColorStop(0, "rgba(120,200,255,0.55)");
+        g.addColorStop(0.6, "rgba(80,120,255,0.25)");
+        g.addColorStop(1, "rgba(60,80,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(bx + nx, by + ny);
+        ctx.quadraticCurveTo((bx + tx) / 2 + nx * 0.6, (by + ty) / 2 + ny * 0.6, tx, ty);
+        ctx.quadraticCurveTo((bx + tx) / 2 - nx * 0.6, (by + ty) / 2 - ny * 0.6, bx - nx, by - ny);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const pulse = 0.85 + 0.15 * k.wave(0.8);
+      glow(ctx, cx, cy, m * 0.3 * pulse, "rgba(110,180,255,0.55)");
+      glow(ctx, cx, cy, m * 0.08 * pulse, "rgba(235,248,255,0.95)");
+      // electric sparks that snap on and off
+      ctx.strokeStyle = "rgba(210,235,255,0.95)";
+      ctx.lineWidth = 1.8 * u;
+      for (let i = 0; i < 6; i++) {
+        const a = r() * TAU, period = 0.6 + r() * 0.8, off = r();
+        const pts: [number, number][] = [];
+        let d = m * 0.07;
+        for (let j = 0; j < 6; j++) {
+          d += (0.025 + r() * 0.03) * m;
+          const aa = a + (r() - 0.5) * 0.5;
+          pts.push([cx + Math.cos(aa) * d, cy + Math.sin(aa) * d * 0.8]);
+        }
+        if (k.frac(period, off) < 0.25) {
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * m * 0.07, cy + Math.sin(a) * m * 0.056);
+          for (const [x, y] of pts) ctx.lineTo(x, y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // rocks lifting off the ground
+      for (let i = 0; i < 18; i++) {
+        const x0 = cx + (r() - 0.5) * m * 1.1, period = 4 + r() * 4, off = r(), s = (3 + r() * 7) * u, spin = r();
+        const f = k.frac(period, off), y = H * 0.86 - f * H * 0.6;
+        ctx.save();
+        ctx.translate(x0 + Math.sin(TAU * (f + spin)) * 8 * u, y);
+        ctx.rotate(TAU * (f + spin));
+        ctx.globalAlpha = Math.sin(f * Math.PI);
+        ctx.fillStyle = "#2a2444";
+        ctx.strokeStyle = "rgba(140,190,255,0.6)";
+        ctx.lineWidth = u;
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * 0.4);
+        ctx.lineTo(-s * 0.2, -s);
+        ctx.lineTo(s, -s * 0.3);
+        ctx.lineTo(s * 0.6, s * 0.8);
+        ctx.lineTo(-s * 0.7, s * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    },
+  },
+
 
 };
 
 /** Fixed trace layout for the circuit scene (same every call for a given size). */
+/** Neon signs for the rainy street (same positions for the still and moving layers). */
+type Sign = { x: number; y: number; w: number; h: number; col: string; glow: string; bars: number; flicker: boolean; period: number; off: number };
+const signCache = new Map<string, Sign[]>();
+function neonSigns(W: number, H: number, u: number): Sign[] {
+  const key = `${W}x${H}x${u}`;
+  const hit = signCache.get(key);
+  if (hit) return hit;
+  const r = rng(303), hz = H * 0.7, out: Sign[] = [];
+  const cols: [string, string][] = [["#ff3d8b", "rgba(255,61,139,0.5)"], ["#2ef2ff", "rgba(46,242,255,0.45)"], ["#ffd23d", "rgba(255,210,61,0.45)"], ["#b56bff", "rgba(181,107,255,0.5)"]];
+  for (let i = 0; i < 9; i++) {
+    const left = i % 2 === 0, vertical = r() > 0.35;
+    const w = (vertical ? 16 + r() * 10 : 46 + r() * 40) * u, h = (vertical ? 60 + r() * 70 : 18 + r() * 12) * u;
+    const x = left ? r() * W * 0.3 : W - r() * W * 0.3 - w;
+    const y = hz * (0.18 + r() * 0.55);
+    const [col, glowCol] = cols[Math.floor(r() * cols.length)];
+    out.push({ x, y, w, h, col, glow: glowCol, bars: vertical ? 3 + Math.floor(r() * 2) : 1, flicker: r() > 0.7, period: 1.5 + r() * 2, off: r() });
+  }
+  signCache.set(key, out);
+  return out;
+}
+
 const pathCache = new Map<string, [number, number][][]>();
 function circuitPaths(W: number, H: number, u: number) {
   const key = `${W}x${H}`;

@@ -10,11 +10,11 @@ Turn code into images, built for people who share algorithms. Free, and everythi
 **What it can do:**
 
 - Syntax highlighting with Shiki for 24 languages (picked automatically from the filename)
-- 24 themes and 8 code fonts
+- 26 themes (including black & white) and 8 code fonts
 - 27 frames in five styles (Clean, Glow, Device, Bold, Retro), including MacBook, Mac, iPhone, Android and a gaming laptop
 - iPhone and Android frames make a tall 9:16 image for stories and reels
 - Glass effect: blur the background through any frame (device frames frost just the screen)
-- Backgrounds: 16 gradients, 16 live scenes drawn in code, a solid colour, or transparent
+- Backgrounds: 16 gradients, 24 live scenes drawn in code (including 6 anime-style ones), a solid colour, or transparent
 - Live scenes move in the preview and loop seamlessly in GIF and MP4 exports
 - Animate mode: the code types itself out, exported as MP4 or GIF
 - Padding and width presets, line numbers, highlighted lines

@@ -22,9 +22,41 @@ function getHighlighter() {
   return hlPromise;
 }
 
+/**
+ * Our own black-and-white themes. With no colour to tell things apart, they use
+ * shades of grey plus bold keywords and italic comments.
+ */
+function mono(name: string, dark: boolean) {
+  const [bg, fg, comment, keyword, str, num, type, punct] = dark
+    ? ["#000000", "#f5f5f5", "#6e6e6e", "#ffffff", "#b5b5b5", "#dcdcdc", "#e8e8e8", "#8c8c8c"]
+    : ["#ffffff", "#111111", "#8f8f8f", "#000000", "#4d4d4d", "#262626", "#1a1a1a", "#7a7a7a"];
+  return {
+    name,
+    type: dark ? "dark" : "light",
+    colors: { "editor.background": bg, "editor.foreground": fg },
+    tokenColors: [
+      { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: comment, fontStyle: "italic" } },
+      { scope: ["keyword", "storage", "keyword.control", "storage.modifier", "keyword.other.using", "meta.preprocessor", "keyword.control.directive"], settings: { foreground: keyword, fontStyle: "bold" } },
+      { scope: ["string", "string.quoted", "punctuation.definition.string", "constant.character"], settings: { foreground: str } },
+      { scope: ["constant.numeric", "constant.language"], settings: { foreground: num } },
+      { scope: ["entity.name.type", "support.type", "storage.type", "entity.name.class", "entity.name.namespace"], settings: { foreground: type, fontStyle: "bold" } },
+      { scope: ["entity.name.function", "support.function", "meta.function-call"], settings: { foreground: fg } },
+      { scope: ["keyword.operator", "punctuation"], settings: { foreground: punct } },
+      { scope: ["variable", "variable.other"], settings: { foreground: fg } },
+    ],
+  };
+}
+const CUSTOM: Record<string, ReturnType<typeof mono>> = {
+  "mono-dark": mono("mono-dark", true),
+  "mono-light": mono("mono-light", false),
+};
+
 export async function highlight(code: string, lang: string, theme: string): Promise<Highlighted> {
   const hl = await getHighlighter();
-  if (!hl.getLoadedThemes().includes(theme)) await hl.loadTheme(theme as BundledTheme);
+  if (!hl.getLoadedThemes().includes(theme)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await hl.loadTheme((CUSTOM[theme] as any) ?? (theme as BundledTheme));
+  }
   let useLang = lang;
   try {
     if (!hl.getLoadedLanguages().includes(lang)) await hl.loadLanguage(lang as BundledLanguage);
