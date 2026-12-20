@@ -1067,7 +1067,7 @@ const ALL_FRAMES: FrameDef[] = [
     },
   },
   {
-    // A modern iPhone: titanium edge, Dynamic Island, status bar and home indicator.
+    // A modern iPhone: titanium edge, Dynamic Island and home indicator.
     id: "iphone",
     label: "iPhone",
     blurb: "A tall phone with a Dynamic Island. Best for short snippets and stories.",
@@ -1103,14 +1103,6 @@ const ALL_FRAMES: FrameDef[] = [
         { t: "rect", x: x + 4.5, y: y + 4.5, w: w - 9, h: h - 9, r: 52, stroke: "#000000", sw: 3 },
         // screen
         { t: "rect", x: sx, y: sy, w: sw, h: sh, r: 44, fill: c.hl.bg, role: "panel" },
-        // status bar: time, then signal / wifi / battery
-        { t: "text", x: sx + 40, y: sy + 29, text: "9:41", size: 15, weight: 650, fill: fg, align: "center" },
-        ...[0, 1, 2, 3].map((i): Op => ({ t: "rect", x: sx + sw - 84 + i * 5, y: sy + 33 - 4 - i * 2, w: 3.2, h: 4 + i * 2, r: 1, fill: fg })),
-        { t: "path", d: `M${sx + sw - 58},${sy + 27}a8,8 0 0 1 12,0M${sx + sw - 55.5},${sy + 30}a4.5,4.5 0 0 1 7,0`, stroke: fg, sw: 1.8 },
-        { t: "circle", cx: sx + sw - 52, cy: sy + 32.5, r: 1.4, fill: fg },
-        { t: "rect", x: sx + sw - 40, y: sy + 24, w: 22, h: 11, r: 3.2, stroke: fg, sw: 1.2, strokeOpacity: 0.5 },
-        { t: "rect", x: sx + sw - 38, y: sy + 26, w: 16, h: 7, r: 1.8, fill: fg },
-        { t: "rect", x: sx + sw - 17, y: sy + 27.5, w: 1.6, h: 4, r: 0.8, fill: fg, fillOpacity: 0.5 },
         // Dynamic Island
         { t: "rect", x: cx - 54, y: sy + 13, w: 108, h: 31, r: 15.5, fill: "#000000" },
         { t: "circle", cx: cx + 34, cy: sy + 28.5, r: 5.5, fill: "#0b1020" },
@@ -1122,7 +1114,7 @@ const ALL_FRAMES: FrameDef[] = [
     },
   },
   {
-    // An Android phone: slim bezels, punch-hole camera, status bar and gesture bar.
+    // An Android phone: slim bezels, punch-hole camera and gesture bar.
     id: "android",
     label: "Android",
     blurb: "A tall Android phone with a punch-hole camera. Best for short snippets and stories.",
@@ -1155,13 +1147,6 @@ const ALL_FRAMES: FrameDef[] = [
         },
         // screen
         { t: "rect", x: sx, y: sy, w: sw, h: sh, r: 30, fill: c.hl.bg, role: "panel" },
-        // status bar
-        { t: "text", x: sx + 24, y: sy + 26, text: "12:30", size: 13.5, weight: 600, fill: fg, align: "left" },
-        { t: "path", d: `M${sx + sw - 74},${sy + 22}a9,9 0 0 1 13,0L${sx + sw - 67.5},${sy + 29}Z`, fill: fg },
-        { t: "path", d: `M${sx + sw - 54},${sy + 29}L${sx + sw - 44},${sy + 19}V${sy + 29}Z`, fill: fg },
-        { t: "rect", x: sx + sw - 36, y: sy + 18, w: 10, h: 14, r: 2, stroke: fg, sw: 1.2 },
-        { t: "rect", x: sx + sw - 34, y: sy + 22, w: 6, h: 8, r: 1, fill: fg },
-        { t: "rect", x: sx + sw - 33, y: sy + 16.5, w: 4, h: 1.6, r: 0.8, fill: fg },
         // punch-hole camera
         { t: "circle", cx, cy: sy + 23, r: 8, fill: "#000000" },
         { t: "circle", cx: cx + 1.5, cy: sy + 21.5, r: 2.2, fill: "#1c2540" },
