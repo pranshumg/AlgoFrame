@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Controls from "./Controls";
 import { Logo } from "./Logo";
-import { Segmented, Select } from "./ui";
+import { ThemeToggle } from "./ThemeToggle";
+import { Select } from "./ui";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
-import { clearMeasureCache, drawBackground, drawForeground, drawFrame, layout, renderToCanvas, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
+import { clearMeasureCache, drawBackground, drawForeground, drawFrame, layout, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, supportsMp4 } from "@/lib/exporters";
 import { decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
@@ -21,8 +22,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "animate", label: "▶ Animate" },
 ];
 
-/** Same line split as the highlighter, so line counts always agree. */
-const splitLines = (code: string) => code.replace(/\t/g, "    ").replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
 const FPS = 30;
 
 export default function Studio() {
@@ -185,7 +184,7 @@ export default function Studio() {
       last = now;
       const c = canvasRef.current;
       if (!c || document.hidden) return;
-      const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+      const dpr = safeScale(L.W, L.H, Math.max(2, Math.min(3, window.devicePixelRatio || 1)));
       const w = Math.round(L.W * dpr), h = Math.round(L.H * dpr);
       if (c.width !== w || c.height !== h) return; // wait for the still render to size the canvas
       const ctx = c.getContext("2d")!;
@@ -229,7 +228,7 @@ export default function Studio() {
     (t: number) => {
       const c = canvasRef.current;
       if (!c || !prep) return;
-      const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+      const dpr = safeScale(prep.W, prep.H, Math.max(2, Math.min(3, window.devicePixelRatio || 1)));
       const w = Math.round(prep.W * dpr);
       const h = Math.round(prep.H * dpr);
       if (c.width !== w || c.height !== h) {
@@ -318,11 +317,13 @@ export default function Studio() {
 
   const baseName = (settings.filename.trim().replace(/\.[^.]+$/, "") || "algoframe").replace(/[^\w.-]+/g, "-");
 
+  const usedScale = useRef<number>(scale);
   const pngBlob = useCallback(async (): Promise<Blob> => {
     await ensureFont(settings.font);
     if (!input) throw new Error("not ready");
-    const canvas = renderToCanvas(input, scale).canvas;
-    return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob failed"))), "image/png"));
+    const r = renderToCanvas(input, scale);
+    usedScale.current = r.scale;
+    return new Promise((res, rej) => r.canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob failed"))), "image/png"));
   }, [input, scale, settings.font]);
 
   const download = (blob: Blob, name: string) => {
@@ -337,10 +338,11 @@ export default function Studio() {
   const savePng = async () => {
     setBusy(true);
     try {
-      const name = `${baseName}${scale > 1 ? `@${scale}x` : ""}.png`;
-      download(await pngBlob(), name);
-      notify(`Saved ${name}`);
-    celebrate("SVG exported");
+      const blob = await pngBlob();
+      const shrunk = usedScale.current < scale - 0.01;
+      const name = `${baseName}${scale > 1 && !shrunk ? `@${scale}x` : ""}.png`;
+      download(blob, name);
+      notify(shrunk ? `Saved ${name} · too big for ${scale}x, so made smaller` : `Saved ${name}`);
       celebrate("PNG exported");
     } catch {
       notify("Export failed", false);
@@ -354,6 +356,7 @@ export default function Studio() {
     const name = `${baseName}.svg`;
     download(new Blob([renderToSVG(input)], { type: "image/svg+xml" }), name);
     notify(`Saved ${name}`);
+    celebrate("SVG exported");
   };
 
   const copyImage = async () => {
@@ -485,17 +488,18 @@ export default function Studio() {
     return ["#3ee68a", "#8f6dff"];
   })();
 
-  const exportW = frame ? Math.round(frame.W * scale) : 0;
-  const exportH = frame ? Math.round(frame.H * scale) : 0;
+  const exportK = frame ? safeScale(frame.W, frame.H, scale) : scale;
+  const exportW = frame ? Math.round(frame.W * exportK) : 0;
+  const exportH = frame ? Math.round(frame.H * exportK) : 0;
   const lineCount = editorValue.split("\n").length;
   const ready = animating ? !!prep : !!hl;
   const stillReady = !!input;
   const playStep = prep ? stepAt(prep, time) : 0;
 
   return (
-    <div className="min-h-screen bg-[var(--ink)] text-[var(--text)]">
+    <div className="studio-bg min-h-screen bg-[var(--ink)] text-[var(--text)]">
       {/* ---------- top bar ---------- */}
-      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[rgba(21,18,29,0.85)] px-3 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_85%,transparent)] px-3 backdrop-blur-md sm:px-5">
         <span className="aurora-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]" aria-hidden="true" />
         <div className="flex min-w-0 items-center gap-3">
           <Logo sub="studio" />
@@ -506,6 +510,9 @@ export default function Studio() {
         </div>
 
         <div className="flex items-center justify-end gap-2">
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
           <a
             href={`/frames#s=${encodeSettings(settings)}`}
             className="btn hidden h-10 lg:inline-flex"
@@ -543,7 +550,8 @@ export default function Studio() {
           ref={stageBox}
           onPointerMove={onStageMove}
           onPointerLeave={onStageLeave}
-          className={`stage stage-live flex flex-col overflow-hidden rounded-[22px] border border-[var(--line)] ${
+          style={{ "--g1": glowColors[0], "--g2": glowColors[Math.floor(glowColors.length / 2)], "--g3": glowColors[glowColors.length - 1] } as React.CSSProperties}
+          className={`force-dark stage stage-live stage-ring flex flex-col overflow-hidden rounded-[24px] ${
             full
               ? "fixed inset-3 z-50 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] sm:inset-6"
               : "relative h-[58vh] min-h-[340px] lg:sticky lg:top-[84px] lg:h-[calc(100dvh-104px)]"
@@ -558,8 +566,8 @@ export default function Studio() {
             <span className="stage-blob stage-blob-c" style={{ background: glowColors[Math.floor(glowColors.length / 2)] }} />
           </div>
           {/* preview toolbar */}
-          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[rgba(17,15,23,0.55)] px-3 py-2 backdrop-blur-md sm:px-4">
-            <div className="flex min-w-0 items-center gap-2.5 font-mono text-[11.5px] text-[var(--muted)]">
+          <div className="relative z-10 flex items-center justify-between gap-3 px-3 pt-3 sm:px-4 sm:pt-4">
+            <div className="glass-pill flex min-w-0 items-center gap-2.5 font-mono text-[11.5px] text-[var(--muted)]">
               <span className="flex items-center gap-1.5 rounded-full bg-[rgba(62,230,138,0.14)] px-2 py-0.5 font-bold text-[var(--ac)]">
                 <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> {animating ? (playing ? "playing" : "paused") : "live"}
               </span>
@@ -583,7 +591,7 @@ export default function Studio() {
             <div className="md:hidden">
               <ModeSwitch value={store.mode} onChange={switchMode} compact />
             </div>
-            <div className="hidden items-center gap-1.5 md:flex">
+            <div className="glass-pill hidden items-center gap-1.5 md:flex">
               {fit < 1 && <span className="mr-1 font-mono text-[11.5px] text-[var(--faint)]">zoom {Math.round(fit * 100)}%</span>}
               {!animating && (
                 <button type="button" className="stage-tool" onClick={copyImage} disabled={!stillReady} title="Copy image" aria-label="Copy image">
@@ -650,7 +658,7 @@ export default function Studio() {
         <div className="flex min-w-0 flex-col gap-5">
         {/* code editor */}
         <section
-          className="editor-card flex h-[560px] flex-col overflow-hidden rounded-[20px] border-[1.5px] border-[var(--line)] transition-colors duration-500"
+          className="editor-card pcard flex h-[560px] flex-col overflow-hidden rounded-[22px] border-[1.5px] border-[var(--line)] transition-colors duration-500"
           style={{ background: hl?.bg ?? "#110f17" }}
         >
           {/* title bar: window dots, the file as a tab, language */}
@@ -760,7 +768,7 @@ export default function Studio() {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[11px] border-[1.5px] bg-[var(--panel-2)] px-4 py-2.5 text-sm font-medium shadow-[0_3px_0_0_#000] transition-all duration-300 ${
+        className={`pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[11px] border-[1.5px] bg-[var(--panel-2)] px-4 py-2.5 text-sm font-medium shadow-[0_3px_0_0_var(--edge)] transition-all duration-300 ${
           toast ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
         } ${toast && !toast.ok ? "border-[var(--wa)]" : "border-[var(--ac)]"}`}
       >
@@ -951,7 +959,17 @@ function CodeEditor({
           ref={ref}
           value={value}
           onChange={(e) => {
-            onChange(e.target.value.slice(0, 20000));
+            const t = e.currentTarget;
+            let v = t.value;
+            // Tabs become 4 spaces (as in the image), so pasted code keeps its colours here too.
+            if (v.includes("\t")) {
+              const caret = t.selectionStart + (v.slice(0, t.selectionStart).split("\t").length - 1) * 3;
+              v = v.replace(/\t/g, "    ");
+              requestAnimationFrame(() => {
+                if (ref.current) ref.current.selectionStart = ref.current.selectionEnd = caret;
+              });
+            }
+            onChange(v.slice(0, 20000));
             trackCursor();
           }}
           onKeyDown={onKeyDown}
@@ -1217,7 +1235,7 @@ function Accepted({ label }: { label: string }) {
             }
           />
         ))}
-        <div className="accepted-stamp flex flex-col items-center gap-2 rounded-[20px] border-2 border-[var(--ac)] bg-[rgba(11,10,15,0.82)] px-8 py-5 shadow-[0_0_60px_-10px_var(--ac)] backdrop-blur-md">
+        <div className="accepted-stamp flex flex-col items-center gap-2 rounded-[20px] border-2 border-[var(--ac)] bg-[color-mix(in_srgb,var(--ink)_82%,transparent)] px-8 py-5 shadow-[0_0_60px_-10px_var(--ac)] backdrop-blur-md">
           <span className="display text-[44px] leading-none text-[var(--ac)] [text-shadow:0_0_24px_rgba(62,230,138,0.6)]">Accepted</span>
           <span className="pix text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">✓ {label}</span>
         </div>

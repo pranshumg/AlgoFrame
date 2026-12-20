@@ -112,7 +112,7 @@ export default function CarouselDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[rgba(11,10,15,0.75)] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-[color-mix(in_srgb,var(--ink)_75%,transparent)] p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Carousel export"

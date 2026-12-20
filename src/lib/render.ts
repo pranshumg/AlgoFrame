@@ -68,6 +68,8 @@ const PADX = 24;
 const MIN_FONT = 11;
 const PHONE_MIN_FONT = 9;
 const MIN_WIN = 420;
+/** Widest the code area gets with Width on "auto" before long lines wrap. */
+const MAX_AUTO_W = 1800;
 const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 export function codeFont(fontStack: string, size: number, style = 0): string {
@@ -220,8 +222,10 @@ export function layout(inp: RenderInput): Layout {
     }
     avail = a0();
   } else if (s.width === "auto") {
-    winW = Math.max(MIN_WIN, Math.ceil(2 * PADX + gutterAt(fs) + maxAt(fs))) + insX;
-    avail = Infinity;
+    // Grows with the code, up to a limit; longer lines wrap instead of making a giant image.
+    const want = Math.ceil(2 * PADX + gutterAt(fs) + maxAt(fs));
+    winW = Math.max(MIN_WIN, Math.min(MAX_AUTO_W, want)) + insX;
+    avail = want > MAX_AUTO_W ? MAX_AUTO_W - 2 * PADX - gutterAt(fs) : Infinity;
   } else {
     winW = s.width - 2 * P;
     if (s.autoFit) {
@@ -755,14 +759,23 @@ export function drawForeground(ctx: CanvasRenderingContext2D, inp: RenderInput, 
 }
 
 /** Render to a fresh canvas at the given pixel scale. */
+// Browsers can't draw canvases past these sizes (they come out blank), so big images are drawn
+// at a lower scale instead.
+const MAX_SIDE = 16384;
+const MAX_AREA = 120_000_000;
+export function safeScale(W: number, H: number, scale: number) {
+  return Math.min(scale, MAX_SIDE / W, MAX_SIDE / H, Math.sqrt(MAX_AREA / (W * H)));
+}
+
 export function renderToCanvas(inp: RenderInput, scale: number, canvas?: HTMLCanvasElement) {
   const L = layout(inp);
+  const k = safeScale(L.W, L.H, scale);
   const c = canvas ?? document.createElement("canvas");
-  c.width = Math.round(L.W * scale);
-  c.height = Math.round(L.H * scale);
+  c.width = Math.round(L.W * k);
+  c.height = Math.round(L.H * k);
   const ctx = c.getContext("2d")!;
-  drawFrame(ctx, inp, L, scale);
-  return { canvas: c, layout: L };
+  drawFrame(ctx, inp, L, k);
+  return { canvas: c, layout: L, scale: k };
 }
 
 // ---------- SVG ----------

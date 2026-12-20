@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 type CfProblem = { contestId?: number; index: string; name: string; rating?: number; tags: string[] };
 
-const UA = "AlgoFrame/0.1 (+https://github.com/; problem card lookup)";
+const UA = "AlgoFrame/0.1 (+https://algoframe.pranshumg.dev; problem card lookup)";
 const CACHE = { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" };
 
 function fail(message: string, status = 400) {

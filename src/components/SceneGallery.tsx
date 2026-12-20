@@ -205,7 +205,7 @@ export default function SceneGallery() {
     };
   }, [input]);
 
-  const useHref = (id: SceneId) =>
+  const hrefFor = (id: SceneId) =>
     `/studio#s=${encodeSettings({ ...DEFAULTS, ...(base ?? {}), background: { kind: "scene", id }, liveBg: true } as Settings)}`;
 
 
@@ -213,10 +213,10 @@ export default function SceneGallery() {
     <div className="relative overflow-x-clip">
       <Nav active="scenes" />
 
-      <Theatre sel={sel} onSelect={setSel} useHref={useHref} />
+      <Theatre sel={sel} onSelect={setSel} hrefFor={hrefFor} />
 
       {/* your code over the scene */}
-      <section id="try" className="graph-paper relative scroll-mt-20 overflow-hidden border-b border-[var(--line)] py-20">
+      <section id="try" className="relative scroll-mt-20 overflow-hidden py-20">
         <div className="glow-violet pointer-events-none absolute left-1/2 top-1/2 h-[700px] w-[1200px] -translate-x-1/2 -translate-y-1/2 opacity-60" />
         <div className={`${WRAP} relative`}>
           <div className="mx-auto max-w-[44rem] text-center">
@@ -232,7 +232,7 @@ export default function SceneGallery() {
             </p>
           </div>
 
-          <div className="scene-stage relative mx-auto mt-12 max-w-[920px]">
+          <div className="scene-stage force-dark relative mx-auto mt-12 max-w-[920px]">
             <div className="deck rounded-[24px]">
               <div className="overflow-hidden rounded-[23px] bg-[var(--ink)]">
                 <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={`${label(sel)} scene behind your code`} />
@@ -255,7 +255,7 @@ export default function SceneGallery() {
  * scene in with a growing circle from where you clicked. It plays through the scenes on its own
  * (paused while you hover the dock) and follows the arrow keys.
  */
-function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: SceneId) => void; useHref: (id: SceneId) => string }) {
+function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: SceneId) => void; hrefFor: (id: SceneId) => string }) {
   const box = useRef<HTMLElement>(null);
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
@@ -397,7 +397,7 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
   const name = label(sel);
 
   return (
-    <section ref={box} className="theatre relative isolate flex min-h-[calc(100svh-60px)] flex-col overflow-hidden border-b border-[var(--line)] sm:min-h-[calc(100svh-68px)]">
+    <section ref={box} className="theatre force-dark relative isolate flex min-h-[calc(100svh-60px)] flex-col overflow-hidden sm:min-h-[calc(100svh-68px)]">
       <canvas ref={back} className="absolute inset-0 -z-20 h-full w-full" aria-hidden="true" />
       <canvas
         key={wipe?.n ?? "idle"}
@@ -429,7 +429,7 @@ function Theatre({ sel, onSelect, useHref }: { sel: SceneId; onSelect: (id: Scen
             {BLURB[sel]}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href={useHref(sel)} className="btn btn-ac btn-lg btn-shine">
+            <Link href={hrefFor(sel)} className="btn btn-ac btn-lg btn-shine">
               Use this scene <Arrow />
             </Link>
             <a href="#try" className="btn btn-lg !border-white/20 !bg-black/40 backdrop-blur">

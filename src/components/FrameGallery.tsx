@@ -129,7 +129,7 @@ export default function FrameGallery() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, src, theme, bgKey, font, base, glass]);
 
-  const useHref = (id: FrameId) =>
+  const hrefFor = (id: FrameId) =>
     `/studio#s=${encodeSettings({
       ...DEFAULTS,
       ...(base ?? {}),
@@ -150,7 +150,7 @@ export default function FrameGallery() {
       <Nav active="frames" />
 
       {/* ------------------------------------------------ header */}
-      <section className="graph-paper relative isolate overflow-hidden border-b border-[var(--line)]">
+      <section className="relative isolate overflow-hidden">
         <div className="glow-violet pointer-events-none absolute right-[4%] top-[-25%] -z-10 h-[520px] w-[520px] opacity-60" />
         <div className="glow-ac pointer-events-none absolute bottom-[-55%] left-[-12%] -z-10 h-[460px] w-[760px] opacity-50" />
         <div className={`${WRAP} grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]`}>
@@ -193,12 +193,12 @@ export default function FrameGallery() {
             )}
           </div>
 
-          <Showcase thumbs={thumbs} useHref={useHref} />
+          <Showcase thumbs={thumbs} hrefFor={hrefFor} />
         </div>
       </section>
 
       {/* ------------------------------------------------ category bar */}
-      <div className="z-30 border-b border-[var(--line)] bg-[rgba(11,10,15,0.88)] backdrop-blur-md lg:sticky lg:top-[68px]">
+      <div className="z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_88%,transparent)] backdrop-blur-md lg:sticky lg:top-[68px]">
         <div className={`${WRAP} scroll-thin flex items-center gap-2 overflow-x-auto py-3`}>
           <CategoryChip on={filter === "all"} onClick={() => setFilter("all")} color="var(--text)" label="All" n={FRAMES.length} />
           {FRAME_CATEGORIES.map((c) => (
@@ -262,7 +262,7 @@ export default function FrameGallery() {
                       ) : (
                         <span className="h-[70%] w-[85%] animate-pulse rounded-[12px] bg-[var(--panel-2)]" />
                       )}
-                      <span className="pix absolute left-3.5 top-3.5 rounded-[6px] bg-[rgba(11,10,15,0.8)] px-2 py-1 text-[10.5px] tracking-[0.06em] text-[var(--muted)]">
+                      <span className="pix absolute left-3.5 top-3.5 rounded-[6px] bg-[color-mix(in_srgb,var(--ink)_80%,transparent)] px-2 py-1 text-[10.5px] tracking-[0.06em] text-[var(--muted)]">
                         {String(numberOf(f.id)).padStart(2, "0")}
                       </span>
                       {inUse && (
@@ -281,7 +281,7 @@ export default function FrameGallery() {
                         <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-snug text-[var(--muted)]">{f.blurb}</p>
                       </div>
                       <Link
-                        href={useHref(f.id)}
+                        href={hrefFor(f.id)}
                         className="btn use-btn h-10 shrink-0 px-3.5 text-[14px] font-[650]"
                         aria-label={`Use the ${f.label} frame`}
                       >
@@ -348,7 +348,7 @@ function CategoryChip({ on, onClick, color, label, n }: { on: boolean; onClick: 
 }
 
 /** Header showcase: cycles through every frame, big and live-looking. Pauses on hover. */
-function Showcase({ thumbs, useHref }: { thumbs: Record<string, string>; useHref: (id: FrameId) => string }) {
+function Showcase({ thumbs, hrefFor }: { thumbs: Record<string, string>; hrefFor: (id: FrameId) => string }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const f = FRAMES[i];
@@ -415,7 +415,7 @@ function Showcase({ thumbs, useHref }: { thumbs: Record<string, string>; useHref
             <button type="button" className="btn h-9 w-9 justify-center !px-0" onClick={() => go(1)} aria-label="Next frame">
               ›
             </button>
-            <Link href={useHref(f.id)} className="btn btn-ac h-9 px-3 text-[13.5px] font-[650]">
+            <Link href={hrefFor(f.id)} className="btn btn-ac h-9 px-3 text-[13.5px] font-[650]">
               Use <Arrow />
             </Link>
           </div>

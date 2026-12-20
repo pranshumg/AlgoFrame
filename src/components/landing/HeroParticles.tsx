@@ -78,6 +78,7 @@ export default function HeroParticles() {
 
       ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      const base = document.documentElement.dataset.theme === "light" ? [52, 44, 72] : [243, 239, 249];
       for (let j = 0; j < rows; j++) {
         const y0 = oy + j * GAP;
         // fade the field out toward the bottom, where the product shot sits
@@ -124,9 +125,11 @@ export default function HeroParticles() {
           if (a < 0.03) continue;
           // mix: white base → green (cursor), violet / blue (ripples)
           const mix = Math.min(1, g + v + b);
-          const R = Math.round(243 - mix * 243 + v * 143 + b * 89 + g * 62);
-          const G = Math.round(239 - mix * 239 + v * 109 + b * 201 + g * 230);
-          const B = Math.round(249 - mix * 249 + v * 255 + b * 255 + g * 138);
+          // base dot colour: near-white on dark, ink on light
+          const [r0, g0, b0] = base;
+          const R = Math.round(r0 - mix * r0 + v * 143 + b * 89 + g * 62);
+          const G = Math.round(g0 - mix * g0 + v * 109 + b * 201 + g * 230);
+          const B = Math.round(b0 - mix * b0 + v * 255 + b * 255 + g * 138);
           ctx.globalAlpha = a;
           ctx.fillStyle = `rgb(${Math.min(255, R)},${Math.min(255, G)},${Math.min(255, B)})`;
           ctx.beginPath();

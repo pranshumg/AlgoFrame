@@ -22,16 +22,34 @@ import "@fontsource-variable/inconsolata/index.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://algoframe.pranshumg.dev"),
   title: "AlgoFrame · Make your code look Accepted",
   description:
     "Turn code into beautiful images for LinkedIn, X and blogs. Built for competitive programmers. Free, and your code never leaves your browser.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "https://algoframe.pranshumg.dev",
+    siteName: "AlgoFrame",
+    title: "AlgoFrame · Make your code look Accepted",
+    description: "Turn code into beautiful images for LinkedIn, X and blogs. Built for competitive programmers.",
+  },
+  twitter: { card: "summary_large_image", title: "AlgoFrame · Make your code look Accepted" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b0a0f" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script
+          // apply the saved light/dark choice before the page is drawn (no flash)
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("af-theme");if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

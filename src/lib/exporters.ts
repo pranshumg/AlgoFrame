@@ -5,6 +5,7 @@
 //  - WebM fallback: MediaRecorder on the canvas, in real time (Firefox without WebCodecs).
 //  - GIF: gifenc, one palette per frame.
 
+import { safeScale } from "./render";
 import { drawAnimFrame, type Prepared } from "./animate";
 
 export type Progress = (done: number, total: number) => void;
@@ -18,6 +19,7 @@ export class Cancelled extends Error {
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
 function frameCanvas(P: Prepared, scale: number) {
+  scale = safeScale(P.W, P.H, scale);
   const c = document.createElement("canvas");
   c.width = even(P.W * scale);
   c.height = even(P.H * scale);

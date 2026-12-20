@@ -22,13 +22,16 @@ type Cell = {
 const WORD = "AlgoFrame";
 const FONT = (size: number) => `800 ${size}px "Bricolage Grotesque Variable", system-ui, sans-serif`;
 
-const COLORS = {
+const DARK_COLORS = {
   white: "#f3eff9",
   whiteShadow: "#3ee68a",
   green: "#3ee68a",
   greenShadow: "#157a43",
   flash: "#ff9a3c",
 };
+// light mode: the "white" letters become ink, with the green shadow kept
+const LIGHT_COLORS = { ...DARK_COLORS, white: "#17131f", green: "#1fbf6a", greenShadow: "#0f6e3b" };
+let COLORS = DARK_COLORS;
 
 /** Resolve once the page has loaded and had a moment to settle (at most about a second). */
 function pageSettled(): Promise<void> {
@@ -202,6 +205,7 @@ export default function HeroWordmark() {
     // Draw every cell. Cells are grouped by colour into a few paths, so the whole word takes
     // about 8 fill calls instead of thousands.
     const draw = (now: number) => {
+      COLORS = document.documentElement.dataset.theme === "light" ? LIGHT_COLORS : DARK_COLORS;
       ctx.clearRect(0, 0, W + side * 2, H);
       const t = now - start;
       const s = step - 1;

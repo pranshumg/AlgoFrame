@@ -4,7 +4,7 @@ import { isScene, RETIRED_SCENES, type SceneId } from "./scenes";
 import { create } from "zustand";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
-import { DEFAULT_CODE } from "./options";
+import { DEFAULT_CODE, FONTS, LANGUAGES, THEMES } from "./options";
 import { EMPTY_PROBLEM, PLATFORMS, type ProblemCard } from "./problem";
 
 export type WatermarkPos = "tl" | "tc" | "tr" | "bl" | "bc" | "br";
@@ -122,7 +122,7 @@ type Store = Settings & {
 export const useStore = create<Store>((set) => ({
   ...DEFAULTS,
   set: (patch) => set(patch),
-  applyStyle: (s) => set(s.background ? { ...s, background: cleanBackground(s.background) } : s),
+  applyStyle: (s) => set(sanitize(s)),
 }));
 
 export function pickSettings(s: Settings): Settings {
@@ -149,7 +149,17 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
   try {
     const json = decompressFromEncodedURIComponent(m[1]);
     if (!json) return null;
-    const raw = JSON.parse(json) as Record<string, unknown>;
+    return sanitize(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps only valid settings from a share link or a saved preset; anything unknown is dropped. */
+export function sanitize(input: unknown): Partial<Settings> {
+  if (!input || typeof input !== "object") return {};
+  {
+    const raw = input as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(DEFAULTS)) {
       if (k in raw && typeof raw[k] === typeof (DEFAULTS as Record<string, unknown>)[k]) out[k] = raw[k];
@@ -196,6 +206,19 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
         tags: Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === "string").slice(0, 8).map((t) => t.slice(0, 28)) : [],
       };
     }
+    // Unknown names (an old or edited link) fall back to the defaults instead of breaking the page.
+    if ("theme" in out && !THEMES.some((t) => t.id === out.theme)) delete out.theme;
+    if ("font" in out && !FONTS.some((f) => f.id === out.font)) delete out.font;
+    if ("lang" in out && !LANGUAGES.some((l) => l.id === out.lang)) delete out.lang;
+    const clamp = (v: unknown, lo: number, hi: number, d: number) =>
+      typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+    if ("fontSize" in out) out.fontSize = clamp(out.fontSize, 10, 24, DEFAULTS.fontSize);
+    if ("padding" in out) out.padding = clamp(out.padding, 0, 128, DEFAULTS.padding);
+    if (typeof out.width === "number") out.width = clamp(out.width, 320, 2000, 860);
+    if (typeof out.code === "string") out.code = out.code.slice(0, 20000);
+    if (typeof out.filename === "string") out.filename = out.filename.slice(0, 80);
+    if (typeof out.watermark === "string") out.watermark = out.watermark.slice(0, 60);
+    if (Array.isArray(out.steps)) out.steps = (out.steps as string[]).map((x) => x.slice(0, 20000));
     if ("background" in out) out.background = cleanBackground(out.background);
     if ("frame" in out && !FRAMES.some((f) => f.id === out.frame)) delete out.frame;
     if ("glass" in out) out.glass = typeof out.glass === "number" ? Math.min(90, Math.max(0, Math.round(out.glass))) : 0;
@@ -203,8 +226,6 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
     if (typeof out.watermarkOpacity === "number")
       out.watermarkOpacity = Math.min(1, Math.max(0.1, out.watermarkOpacity as number));
     return out as Partial<Settings>;
-  } catch {
-    return null;
   }
 }
 

@@ -886,7 +886,7 @@ function Deck({ animate, children }: { animate: boolean; children: ReactNode }) 
 
   return (
     <div className="deck relative rounded-[26px]">
-      <div className="relative flex rounded-[26px] bg-[linear-gradient(180deg,rgba(28,24,39,0.96),rgba(17,15,23,0.98))]">
+      <div className="relative flex rounded-[26px] bg-[linear-gradient(180deg,var(--deck-a-bg),var(--deck-b-bg))]">
         {/* rail */}
         <nav aria-label="Settings groups" className="sticky top-[84px] hidden w-[76px] shrink-0 self-start py-5 sm:block">
           <div className="relative flex flex-col items-center gap-1.5">

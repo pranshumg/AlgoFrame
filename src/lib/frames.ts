@@ -615,7 +615,7 @@ const ALL_FRAMES: FrameDef[] = [
         // padlock
         o.push({ t: "rect", x: ux + 13, y: y + 25, w: 8, h: 7, r: 1.5, fill: GREEN });
         o.push({ t: "path", d: `M${ux + 14.5},${y + 25.5}V${y + 23}A2.5,2.5 0 0 1 ${ux + 19.5},${y + 23}V${y + 25.5}`, stroke: GREEN, sw: 1.4 });
-        const host = "algoframe.dev/";
+        const host = "algoframe.pranshumg.dev/";
         const hw = c.measure(host, 12, 500, true);
         const file = fit(c, c.title || "main", 12, 600, uw - hw - 46, true);
         o.push({ t: "text", x: ux + 30, y: y + 26, text: host, size: 12, weight: 500, mono: true, fill: c.hl.fg, opacity: 0.45, align: "left" });
