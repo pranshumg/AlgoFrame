@@ -1,84 +1,177 @@
-# AlgoFrame
+<a href="https://algoframe.pranshumg.dev"><img src="docs/readme/hero.png" alt="AlgoFrame: make your code look legendary" width="100%"></a>
 
-Turn code into images, built for people who share algorithms. Free, and everything runs in your browser: your code is never uploaded.
+<h1 align="center">AlgoFrame</h1>
 
-**Live at [algoframe.pranshumg.dev](https://algoframe.pranshumg.dev)**
+<p align="center"><b>Turn your code into images and videos people stop scrolling for.</b><br>
+Frames, live scenes and typing animations for your solutions. Free, no sign-up, and your code never leaves your browser.</p>
 
-- `/` is the landing page.
-- `/studio` is the editor where you make and export images and videos.
-- `/frames` is the gallery of every frame, drawn live.
-- `/scenes` is the gallery of live scene backgrounds.
+<p align="center">
+  <a href="https://algoframe.pranshumg.dev"><img src="https://img.shields.io/badge/live-algoframe.pranshumg.dev-3ee68a?style=flat-square&labelColor=0b0a0f" alt="Live site"></a>
+  <img src="https://img.shields.io/badge/frames-27-3ee68a?style=flat-square&labelColor=0b0a0f" alt="27 frames">
+  <img src="https://img.shields.io/badge/live%20scenes-24-3ee68a?style=flat-square&labelColor=0b0a0f" alt="24 live scenes">
+  <img src="https://img.shields.io/badge/themes-26-3ee68a?style=flat-square&labelColor=0b0a0f" alt="26 themes">
+  <img src="https://img.shields.io/badge/runs-100%25%20in%20your%20browser-3ee68a?style=flat-square&labelColor=0b0a0f" alt="Runs in your browser">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3ee68a?style=flat-square&labelColor=0b0a0f" alt="MIT license"></a>
+  <a href="https://github.com/pranshumg/AlgoFrame/stargazers"><img src="https://img.shields.io/github/stars/pranshumg/AlgoFrame?style=flat-square&labelColor=0b0a0f&color=3ee68a" alt="GitHub stars"></a>
+</p>
 
-**What it can do:**
+<p align="center">
+  <b><a href="https://algoframe.pranshumg.dev/studio">Open the studio</a></b> ·
+  <b><a href="https://algoframe.pranshumg.dev/frames">Frames</a></b> ·
+  <b><a href="https://algoframe.pranshumg.dev/scenes">Scenes</a></b> ·
+  <b><a href="#whats-inside">What's inside</a></b> ·
+  <b><a href="#run-it-on-your-computer">Run locally</a></b>
+</p>
 
-- Syntax highlighting with Shiki for 24 languages (picked automatically from the filename)
-- 26 themes (including black & white) and 8 code fonts
-- 27 frames in five styles (Clean, Glow, Device, Bold, Retro), including MacBook, Mac, iPhone, Android and a gaming laptop
-- iPhone and Android frames make a tall 9:16 image for stories and reels
-- Glass effect: blur the background through any frame (device frames frost just the screen)
-- Backgrounds: 16 gradients, 24 live scenes drawn in code (including 6 anime-style ones), a solid colour, or transparent
-- Live scenes move in the preview and loop seamlessly in GIF and MP4 exports
-- Animate mode: the code types itself out, exported as MP4 or GIF
-- Padding and width presets, line numbers, highlighted lines
-- Auto-fit: shrinks the text to fit the width you pick, and wraps very long lines at word boundaries
-- Problem card on top of the code: paste a Codeforces, LeetCode, AtCoder or CodeChef link and it fills in the name, rating and tags
-- Watermark with your handle, as a glass badge in any corner
-- Export as PNG (1x, 2x, 4x) or SVG, copy the image, or make a carousel
-- Share links: the URL holds the code and settings, so anyone who opens it sees the same image
-- Presets: save a style and reuse it in one click (stored in your browser)
-- Keyboard shortcuts: Ctrl/Cmd + S exports a PNG, Ctrl/Cmd + Shift + C copies the image
+<p align="center"><img src="docs/readme/demo.gif" alt="AlgoFrame typing out a binary search in a MacBook frame on the Neon city scene" width="760"></p>
 
-AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.
+<p align="center"><sub>Exported straight from AlgoFrame's Animate mode. The code types itself out and the scene loops forever.</sub></p>
+
+## Quick start
+
+1. Open **[the studio](https://algoframe.pranshumg.dev/studio)** and paste your solution. The language is picked from the filename.
+2. Pick a **frame**, a **theme** and a **background**: a gradient, a live scene, a solid colour or transparent.
+3. Press **Ctrl / Cmd + S** for a PNG, or switch to **Animate** for an MP4 or GIF.
+
+That's it. No account, no upload, no watermark unless you add your own.
+
+## What's inside
+
+| Feature | What you get | |
+| --- | --- | --- |
+| **27 frames** | MacBook, iPhone, Android, terminal, comic, 8-bit, glass, ticket, polaroid and more, in five styles | [browse →](https://algoframe.pranshumg.dev/frames) |
+| **24 live scenes** | Neon city, warp speed, sakura, thunderstorm, wormhole, lantern festival… drawn in code and looping in videos | [browse →](https://algoframe.pranshumg.dev/scenes) |
+| **26 themes** | Tokyo Night, Dracula, One Dark Pro, Catppuccin, GitHub, black & white and more, highlighted by Shiki | [try →](https://algoframe.pranshumg.dev/studio) |
+| **24 languages** | C++, Python, Java, Rust, Go, TypeScript and more, picked automatically from the filename | [try →](https://algoframe.pranshumg.dev/studio) |
+| **8 code fonts** | JetBrains Mono, Fira Code, IBM Plex Mono, Space Mono and more, all self-hosted | [try →](https://algoframe.pranshumg.dev/studio) |
+| **Animate mode** | Your code types itself out, exported as MP4 or a looping GIF | [try →](https://algoframe.pranshumg.dev/studio) |
+| **Problem cards** | Paste a Codeforces, LeetCode, AtCoder or CodeChef link and get the name, rating and tags above your code | [try →](https://algoframe.pranshumg.dev/studio) |
+| **Carousels** | Split long code into slides: a PDF for LinkedIn, or a zip of PNGs for X and Instagram | [try →](https://algoframe.pranshumg.dev/studio) |
+
+## Frames
+
+Every frame is drawn live with your theme and font, so it always matches your code.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/frame-macbook.png" alt="MacBook frame on the Neon city scene"><br><b>MacBook</b> · Neon city</td>
+    <td width="50%"><img src="docs/readme/frame-terminal.png" alt="Terminal frame on the Galaxy scene"><br><b>Terminal</b> · Galaxy</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/frame-comic.png" alt="Comic frame on the Comic burst scene"><br><b>Comic</b> · Comic burst</td>
+    <td><img src="docs/readme/frame-bit8.png" alt="8-bit frame on the Pixel hills scene"><br><b>8-bit</b> · Pixel hills</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/frame-glass.png" alt="Glass frame on the Power aura scene"><br><b>Glass</b> · Power aura</td>
+    <td><img src="docs/readme/frame-problem.png" alt="Classic frame with a Codeforces problem card on the Sakura rooftop scene"><br><b>Problem card</b> · Sakura rooftop</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="30%"><img src="docs/readme/frame-iphone.png" alt="iPhone frame on the Sakura sky scene"></td>
+    <td>
+      <h3>Made for stories and reels</h3>
+      The <b>iPhone</b> and <b>Android</b> frames make a tall 9:16 image, ready for Instagram stories, reels and shorts.<br><br>
+      The <b>glass</b> effect blurs the background through any frame. Device frames frost just the screen.
+    </td>
+  </tr>
+</table>
+
+## Scenes
+
+<img src="docs/readme/scenes.png" alt="A wall of AlgoFrame's live scenes: Neon city, Circuit, Pixel hills, Sakura sky, Lantern festival, Power aura, Night peaks and Fireflies" width="100%">
+
+24 backgrounds drawn entirely in code, so they're sharp at any size and loop seamlessly in GIF and MP4 exports:
+
+| Space | Cities & nature | Light | Anime-style | Wild |
+| --- | --- | --- | --- | --- |
+| Deep space<br>Warp speed<br>Galaxy<br>Comet sky | Neon city<br>Sunset sea<br>Desert dunes<br>Night peaks<br>Fireflies | Sakura sky<br>Paper planes<br>Snowfall<br>Bubbles | Sakura rooftop<br>Neon rain<br>Dusk train<br>Lantern festival<br>Power aura | Circuit<br>Pixel hills<br>Comic burst<br>Thunderstorm<br>Wormhole<br>Ember storm |
+
+## Export and share
+
+| What | How |
+| --- | --- |
+| **PNG** at 1×, 2× or 4× | Export button, or **Ctrl / Cmd + S** |
+| **SVG** | Sharp at any size |
+| **Copy image** | **Ctrl / Cmd + Shift + C**, then paste anywhere |
+| **MP4 / GIF** | Animate mode, with the scene looping |
+| **Carousel** | PDF for LinkedIn, or a zip of PNGs |
+| **Share link** | The link holds your code and settings, so anyone who opens it sees the same image |
+| **Presets** | Save a style and reuse it in one click |
+| **Watermark** | Your handle as a glass badge in any corner |
+
+Line highlights with notes, auto-fit to width, padding and width presets, and line numbers are all in the settings panel.
+
+## The studio
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/studio-dark.png" alt="The AlgoFrame studio in dark mode"><br><b>Dark</b></td>
+    <td width="50%"><img src="docs/readme/studio-light.png" alt="The AlgoFrame studio in light mode"><br><b>Light</b></td>
+  </tr>
+</table>
+
+## Your code stays yours
+
+- **Everything is drawn in your browser.** Highlighting, frames, scenes and video encoding all run on your device, and your code is never uploaded.
+- **Share links keep the code after the `#`**, which browsers never send to the server.
+- The only server call is the **problem card** lookup. It sends just the problem link, to fetch its public name, rating and tags.
+- Fonts are self-hosted, so nothing is requested from Google.
 
 ## Run it on your computer
 
-You need Node.js 18.18 or newer.
+You need **Node.js 18.18 or newer**.
 
 ```bash
+git clone https://github.com/pranshumg/AlgoFrame.git
+cd AlgoFrame
 npm install
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. For a production build:
 
-## Deploy to Vercel
+```bash
+npm run build
+npm start
+```
 
-1. Create a new GitHub repository named `algoframe` and push this folder to it:
-   ```bash
-   git init
-   git add .
-   git commit -m "AlgoFrame v0.1"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/algoframe.git
-   git push -u origin main
-   ```
-2. Go to vercel.com, sign in with GitHub, click **Add New → Project** and import the `algoframe` repo.
-3. Leave every setting as it is (Vercel detects Next.js) and click **Deploy**.
+## Built with
 
-Every push to `main` redeploys the site, and every other branch gets its own preview link.
+| Part | Tools |
+| --- | --- |
+| **Framework** | Next.js 15 (App Router), React 19, TypeScript |
+| **Styling** | Tailwind CSS |
+| **Highlighting** | Shiki, running in a Web Worker so typing never lags |
+| **State** | Zustand, with lz-string for share links |
+| **Video** | WebCodecs + mp4-muxer for MP4, gifenc for GIF |
+| **Carousels** | fflate for zips, plus a small hand-written PDF writer |
+| **Hosting** | Vercel |
 
 ## How the code is organised
 
 | Path | What it does |
 | --- | --- |
-| `src/lib/render.ts` | The renderer. `layout()` works out sizes and line wrapping once; `drawFrame()` draws to a Canvas and `renderToSVG()` writes an SVG from the same layout. Animation and carousel export (Phase 2) will reuse it. |
-| `src/lib/highlight.ts` | Loads Shiki once and turns code into coloured tokens. Themes and languages load only when first used. |
-| `src/lib/store.ts` | App state (Zustand), share-link encoding (lz-string) and presets (localStorage). |
-| `src/lib/options.ts` | Lists of themes, languages, fonts, gradients and width presets. |
+| `src/lib/render.ts` | The renderer. `layout()` works out sizes and line wrapping, `drawFrame()` draws to a canvas, and `renderToSVG()` writes an SVG from the same layout. |
 | `src/lib/frames.ts` | Every frame design, drawn as shapes for both canvas and SVG. |
-| `src/lib/scenes.ts` | The live scene backgrounds, drawn in code. |
-| `src/lib/fonts.ts` | Waits for web fonts before drawing, so the Canvas never uses a fallback font. |
-| `src/components/landing/Landing.tsx` | The landing page: hero, feature "problem set", how it works, call to action. |
-| `src/components/landing/HeroDemo.tsx` | The hero's live demo: types out real solutions with the real renderer. |
-| `src/components/landing/Reveal.tsx` | Fades sections in as you scroll. |
-| `src/components/Studio.tsx` | The studio: code editor, preview stage, export buttons. |
-| `src/components/Controls.tsx` | The settings panel (sections A–F). |
-| `src/components/Logo.tsx` | The AlgoFrame logo. |
-| `src/components/ui.tsx` | Small UI pieces: select, segmented control, toggle, button. |
-| `src/app/globals.css` | Design tokens and the graph-paper, button, card, marquee and viewfinder styles. |
-| `src/app/layout.tsx` | Loads the fonts. They're self-hosted from npm (Fontsource), so nothing is requested from Google. |
+| `src/lib/scenes.ts` | The 24 live scenes, cached in layers so they stay smooth. |
+| `src/lib/highlight*.ts` | Shiki in a Web Worker. Themes and languages load only when first used. |
+| `src/lib/animate.ts` | The typing animation. |
+| `src/lib/exporters.ts` | MP4 and GIF export. |
+| `src/lib/compose.ts`, `pdf.ts` | Carousel slides and the PDF writer. |
+| `src/lib/problem.ts` | Reads Codeforces, LeetCode, AtCoder and CodeChef links. |
+| `src/lib/store.ts` | App state, share links and presets. |
+| `src/app/api/problem/route.ts` | Fetches a problem's public name, rating and tags. |
+| `src/components/Studio.tsx` | The studio: editor, live preview and exports. |
+| `src/components/Controls.tsx` | The settings panel. |
+| `src/components/FrameGallery.tsx`, `SceneGallery.tsx` | The Frames and Scenes pages. |
+| `src/components/landing/` | The landing page: pixel wordmark, feature reel, scenes wall and more. |
 
-## Notes
+<p align="center">If AlgoFrame made your code look good, <b><a href="https://github.com/pranshumg/AlgoFrame">give it a star ⭐</a></b><br>It helps other people find it.</p>
 
-- Background images aren't stored in share links (they would make the URL too long).
-- SVG exports name the font but don't embed it. If the person opening the SVG doesn't have the font installed, it falls back to another monospace font. PNG exports always look exactly like the preview.
+## License
+
+[MIT](LICENSE) © 2026 Pranshu Gupta
+
+<sub>AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.</sub>
