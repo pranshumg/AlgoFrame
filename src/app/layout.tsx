@@ -49,6 +49,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `try{var t=localStorage.getItem("af-theme");if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
           }}
         />
+        {/* Vercel Web Analytics: page views only, no cookies. Added only to builds on Vercel,
+            so local runs don't request a script that doesn't exist there. */}
+        {process.env.VERCEL === "1" && (
+          <>
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};`,
+              }}
+            />
+            <script defer src="/_vercel/insights/script.js" />
+          </>
+        )}
       </head>
       <body>{children}</body>
     </html>

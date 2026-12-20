@@ -18,6 +18,10 @@ import { motionPaused } from "@/lib/motion";
 
 type Scale = 1 | 2 | 4;
 type Mode = "image" | "animate";
+
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2];
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 2;
 const MODES: { value: Mode; label: string }[] = [
   { value: "image", label: "Image" },
   { value: "animate", label: "▶ Animate" },
@@ -309,8 +313,43 @@ export default function Studio() {
 
   const frame = animating ? (prep ? { W: prep.W, H: prep.H } : null) : layoutInfo;
   const fit = frame && stage.w > 0 ? Math.min(1, stage.w / frame.W, stage.h / frame.H) : 1;
-  const displayW = frame ? Math.floor(frame.W * fit) : undefined;
-  const displayH = frame ? Math.floor(frame.H * fit) : undefined;
+  // Zoom: null means "fit to the stage"; a number is a fixed scale (1 = actual size).
+  const [zoom, setZoom] = useState<number | null>(null);
+  const scaleNow = zoom ?? fit;
+  const displayW = frame ? Math.floor(frame.W * scaleNow) : undefined;
+  const displayH = frame ? Math.floor(frame.H * scaleNow) : undefined;
+  const zoomRef = useRef(scaleNow);
+  zoomRef.current = scaleNow;
+  const stepZoom = (dir: 1 | -1) => {
+    const cur = zoomRef.current;
+    const next = dir > 0 ? ZOOM_STEPS.find((z) => z > cur + 0.005) : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.005);
+    if (next) setZoom(next);
+  };
+
+  // Ctrl + scroll (and trackpad pinch) zooms around the pointer.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const old = zoomRef.current;
+      const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, old * Math.exp(-e.deltaY * 0.0025)));
+      if (Math.abs(next - old) < 0.001) return;
+      const r = el.getBoundingClientRect();
+      const ox = e.clientX - r.left;
+      const oy = e.clientY - r.top;
+      const px = el.scrollLeft + ox;
+      const py = el.scrollTop + oy;
+      setZoom(next);
+      requestAnimationFrame(() => {
+        el.scrollLeft = px * (next / old) - ox;
+        el.scrollTop = py * (next / old) - oy;
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   // ---------- steps ----------
 
@@ -598,7 +637,25 @@ export default function Studio() {
               <ModeSwitch value={store.mode} onChange={switchMode} compact />
             </div>
             <div className="glass-pill hidden items-center gap-1.5 md:flex">
-              {fit < 1 && <span className="mr-1 font-mono text-[11.5px] text-[var(--faint)]">zoom {Math.round(fit * 100)}%</span>}
+              {frame && (
+                <div className="zoom-ctl mr-1 flex items-center" role="group" aria-label="Preview zoom">
+                  <button type="button" className="zoom-btn" onClick={() => stepZoom(-1)} disabled={scaleNow <= ZOOM_STEPS[0] + 0.005} title="Zoom out (Ctrl + scroll)" aria-label="Zoom out">
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="zoom-pct font-mono"
+                    onClick={() => setZoom(zoom === null ? 1 : null)}
+                    title={zoom === null ? "Fitted to the stage · click for actual size" : "Click to fit to the stage"}
+                    aria-label={zoom === null ? "Show at actual size" : "Fit to stage"}
+                  >
+                    {Math.round(scaleNow * 100)}%{zoom === null && <span className="zoom-fit">fit</span>}
+                  </button>
+                  <button type="button" className="zoom-btn" onClick={() => stepZoom(1)} disabled={scaleNow >= ZOOM_MAX - 0.005} title="Zoom in (Ctrl + scroll)" aria-label="Zoom in">
+                    +
+                  </button>
+                </div>
+              )}
               {!animating && (
                 <button type="button" className="stage-tool" onClick={copyImage} disabled={!stillReady} title="Copy image" aria-label="Copy image">
                   <CopyIcon />
@@ -616,8 +673,9 @@ export default function Studio() {
             </div>
           </div>
           <div className={`relative min-h-0 flex-1 p-8 lg:p-12 ${animating ? "pb-24 lg:pb-28" : "pb-14 lg:pb-16"}`}>
-            <div ref={stageRef} className="flex h-full min-h-0 w-full items-center justify-center">
-              <div className={`preview-tilt ${ready ? "" : "hidden"}`}>
+            <div ref={stageRef} className="stage-scroll h-full min-h-0 w-full overflow-auto">
+              <div className="flex min-h-full min-w-full w-max items-center justify-center">
+              <div className={`preview-tilt ${ready ? "" : "hidden"} ${zoom !== null && zoom > fit + 0.005 ? "no-tilt" : ""}`}>
                 <div key={lookKey} className="viewfinder stage-pop relative">
                   <canvas ref={canvasRef} aria-label="Code image preview" className="preview-canvas block" style={{ width: displayW, height: displayH }} />
                   <span className="preview-glare pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -632,6 +690,7 @@ export default function Studio() {
                   <p className="tag text-[var(--muted)]">Compiling highlighter…</p>
                 </div>
               )}
+              </div>
             </div>
           </div>
 

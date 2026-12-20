@@ -575,6 +575,19 @@ input[type="range"].range::-moz-range-thumb {
   opacity: 0.4;
 }
 
+/* Preview zoom: − [57% fit] + */
+.zoom-ctl { gap: 2px; padding: 2px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(28, 24, 39, 0.8); }
+.zoom-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: var(--muted); font-size: 16px; line-height: 1; transition: color .2s, background .2s; }
+.zoom-btn:hover:not(:disabled) { color: var(--ac); background: rgba(62, 230, 138, 0.1); }
+.zoom-btn:disabled { opacity: .35; }
+.zoom-pct { display: flex; align-items: baseline; gap: 4px; min-width: 58px; justify-content: center; height: 26px; align-items: center; padding: 0 6px; border-radius: 7px;
+  font-size: 11.5px; color: var(--text); transition: background .2s; }
+.zoom-pct:hover { background: rgba(255, 255, 255, 0.06); }
+.zoom-fit { font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ac); }
+/* The stage scrolls when zoomed in past the fitted size. */
+.stage-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+.preview-tilt.no-tilt > .viewfinder { transform: none; }
+
 /* Setting cards: one column, or two masonry columns on wide screens (no stretched cards). */
 .cards-flow > * {
   break-inside: avoid;
