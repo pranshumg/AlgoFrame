@@ -168,7 +168,7 @@ npm start
 | `src/components/FrameGallery.tsx`, `SceneGallery.tsx` | The Frames and Scenes pages. |
 | `src/components/landing/` | The landing page: pixel wordmark, feature reel, scenes wall and more. |
 
-<p align="center">If AlgoFrame made your code look good, <b><a href="https://github.com/pranshumg/AlgoFrame">give it a star ⭐</a></b><br>It helps other people find it.</p>
+<p align="center">If AlgoFrame made your code look good, <b>give it a star ⭐</b></p>
 
 ## License
 
