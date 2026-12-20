@@ -14,6 +14,7 @@ import { Cancelled, exportGif, exportMp4, exportWebm, supportsMp4 } from "@/lib/
 import { decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
+import { motionPaused } from "@/lib/motion";
 
 type Scale = 1 | 2 | 4;
 type Mode = "image" | "animate";
@@ -180,6 +181,7 @@ export default function Studio() {
     let fg: HTMLCanvasElement | null = null;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (motionPaused()) return;
       if (now - last < gap) return;
       last = now;
       const c = canvasRef.current;
@@ -261,6 +263,10 @@ export default function Studio() {
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
+      if (motionPaused()) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       let t = timeRef.current + (now - last) / 1000;
       last = now;
       if (t > prep.duration + 0.4) t = 0; // short pause at the end, then loop

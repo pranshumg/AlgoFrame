@@ -12,6 +12,7 @@ import { DEFAULTS, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import type { FrameId } from "@/lib/frames";
 import type { SceneId } from "@/lib/scenes";
+import { motionPaused } from "@/lib/motion";
 
 type Shot = { frame: FrameId; scene: SceneId; theme: string; file: string; lang: string; code: string };
 
@@ -137,6 +138,7 @@ export default function HeroFan() {
       let frame = 0;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
+        if (motionPaused()) return;
         if (!seen || document.hidden || now - last < 33) return;
         last = now;
         const t = (now - t0) / 1000;

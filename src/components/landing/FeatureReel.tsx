@@ -26,6 +26,7 @@ import { FRAMES, type FrameId } from "@/lib/frames";
 import { SCENES, type SceneId } from "@/lib/scenes";
 import { prepare, drawAnimFrame, type Prepared } from "@/lib/animate";
 import { buildDeck, renderSlide, type Deck } from "@/lib/compose";
+import { motionPaused } from "@/lib/motion";
 
 export const SITE = "algoframe.pranshumg.dev";
 
@@ -468,6 +469,7 @@ export default function FeatureReel() {
     let last = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (motionPaused()) return;
       if (!seen || document.hidden) return;
       const ch = CHAPTERS[activeRef.current].key;
       const moving = ch === "scenes" || ch === "glass" || ch === "animate";

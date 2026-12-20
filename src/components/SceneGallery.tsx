@@ -14,6 +14,7 @@ import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, d
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
+import { motionPaused } from "@/lib/motion";
 
 type Cat = "all" | "space" | "tech" | "nature" | "light" | "anime" | "epic";
 const CATS: { id: Cat; label: string; color: string }[] = [
@@ -191,6 +192,7 @@ export default function SceneGallery() {
     // Only draws while on screen. With reduced motion it draws the still once per scene.
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (motionPaused()) return;
       if (!seen || document.hidden) return;
       if (!reduce) draw((now - t0) / 1000);
       else if (drawnScene !== stageScene.current) {
@@ -315,6 +317,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (motionPaused()) return;
       if (!seen || document.hidden) {
         lastAuto = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
         return;

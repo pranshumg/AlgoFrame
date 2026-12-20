@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
-export const metadata: Metadata = { title: "Page not found · AlgoFrame" };
+export const metadata: Metadata = { title: "AlgoFrame: Page Not Found" };
 
 // A missing page, told as a judge verdict.
 export default function NotFound() {

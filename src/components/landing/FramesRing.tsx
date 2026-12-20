@@ -12,6 +12,7 @@ import { fontStack, GRADIENTS } from "@/lib/options";
 import { DEFAULTS, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { frameById, type FrameId } from "@/lib/frames";
+import { motionPaused } from "@/lib/motion";
 
 const PICKS: { frame: FrameId; theme: string; bg: string }[] = [
   { frame: "macbook", theme: "tokyo-night", bg: "aurora" },
@@ -94,6 +95,10 @@ export default function FramesRing() {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
+      if (motionPaused()) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!drag.current) {

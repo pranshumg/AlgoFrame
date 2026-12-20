@@ -16,6 +16,7 @@ import { drawAnimFrame, prepare, type Prepared } from "@/lib/animate";
 import { DEFAULTS, decodeSettings, encodeSettings, type Background, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
+import { motionPaused } from "@/lib/motion";
 
 const SAMPLES = {
   cpp: {
@@ -481,6 +482,10 @@ function LivePreview({
     setPlaying(true);
     let start = performance.now();
     const tick = (now: number) => {
+      if (motionPaused()) {
+        raf.current = requestAnimationFrame(tick);
+        return;
+      }
       let t = (now - start) / 1000;
       if (t >= P.duration) {
         if (!loop) return stop();

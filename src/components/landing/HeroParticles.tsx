@@ -7,6 +7,7 @@
 
 import { clearAll } from "@/lib/render";
 import { useEffect, useRef } from "react";
+import { motionPaused } from "@/lib/motion";
 
 const GAP = 26;
 
@@ -143,6 +144,7 @@ export default function HeroParticles() {
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      if (motionPaused()) return;
       if (!seen || document.hidden) return;
       draw(now);
     };

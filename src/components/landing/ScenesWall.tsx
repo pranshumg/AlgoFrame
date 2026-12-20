@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { paintScene, sceneDataUrl, SCENES, type SceneId } from "@/lib/scenes";
+import { motionPaused } from "@/lib/motion";
 
 const W = 320;
 const H = 196;
@@ -30,6 +31,10 @@ function Tile({ id, label }: { id: SceneId; label: string }) {
     const t0 = performance.now();
     setLive(true);
     const tick = (now: number) => {
+      if (motionPaused()) {
+        raf.current = requestAnimationFrame(tick);
+        return;
+      }
       paintScene(ctx, id, W, H, { time: (now - t0) / 1000, loop: 8 });
       raf.current = requestAnimationFrame(tick);
     };

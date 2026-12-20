@@ -5,6 +5,7 @@
 // so there's no flash of the wrong theme. Changing the theme uses a circular reveal.
 
 import { useEffect, useState, type MouseEvent } from "react";
+import { pauseMotion } from "@/lib/motion";
 
 export type Theme = "dark" | "light";
 export const THEME_KEY = "af-theme";
@@ -83,19 +84,26 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     if (target === currentTheme()) return;
     // Circular reveal from the clicked button. The browser animates snapshots of the page,
     // so it stays smooth even with animations running. Older browsers just switch.
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
+    };
     if (!doc.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return paint(target);
     const r = e.currentTarget.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    // Canvas animations pause while the circle grows: Chrome draws clip-path on the main thread,
+    // so busy canvas frames are what made it stutter.
+    let release!: () => void;
+    pauseMotion(new Promise<void>((r) => (release = r)));
     const vt = doc.startViewTransition(() => paint(target));
+    vt.finished.then(release, release);
     vt.ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
-        { duration: 620, easing: "cubic-bezier(.25,.8,.25,1)", pseudoElement: "::view-transition-new(root)" },
+        { duration: 520, easing: "cubic-bezier(.22,.8,.3,1)", pseudoElement: "::view-transition-new(root)" },
       );
-    });
+    }, release);
   };
 
   const idx = OPTIONS.findIndex((o) => o.id === pref);

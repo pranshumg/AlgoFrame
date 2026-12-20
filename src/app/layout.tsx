@@ -23,7 +23,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://algoframe.pranshumg.dev"),
-  title: "AlgoFrame · Make your code look Accepted",
+  title: "AlgoFrame: Turn Your Code into Beautiful Images",
   description:
     "Turn code into beautiful images for LinkedIn, X and blogs. Built for competitive programmers. Free, and your code never leaves your browser.",
   alternates: { canonical: "/" },
@@ -31,10 +31,10 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://algoframe.pranshumg.dev",
     siteName: "AlgoFrame",
-    title: "AlgoFrame · Make your code look Accepted",
+    title: "AlgoFrame: Turn Your Code into Beautiful Images",
     description: "Turn code into beautiful images for LinkedIn, X and blogs. Built for competitive programmers.",
   },
-  twitter: { card: "summary_large_image", title: "AlgoFrame · Make your code look Accepted" },
+  twitter: { card: "summary_large_image", title: "AlgoFrame: Turn Your Code into Beautiful Images" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b0a0f" };

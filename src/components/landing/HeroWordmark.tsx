@@ -266,6 +266,8 @@ export default function HeroWordmark() {
     };
 
     const onMove = (e: PointerEvent) => {
+      // The scatter is for a mouse or trackpad only: touches on phones and tablets don't push pixels.
+      if (e.pointerType !== "mouse") return;
       const r = canvas.getBoundingClientRect();
       mouse.x = e.clientX - r.left;
       mouse.y = e.clientY - r.top;
@@ -291,7 +293,10 @@ export default function HeroWordmark() {
     });
     ro.observe(wrap);
     io.observe(canvas);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    // Only on devices with a real mouse or trackpad (laptops and desktops).
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      window.addEventListener("pointermove", onMove, { passive: true });
+    }
 
     document.addEventListener("pointerleave", onLeave);
 
