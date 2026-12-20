@@ -10,7 +10,7 @@ import { paintScene, prepareScene, sceneDataUrl, SCENES, type SceneId } from "@/
 import { fontStack } from "@/lib/options";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
-import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, drawFrame, type RenderInput } from "@/lib/render";
+import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, drawFrame, type RenderInput, clearAll } from "@/lib/render";
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
@@ -177,7 +177,7 @@ export default function SceneGallery() {
       const frame = { ...input, s: { ...input.s, background: { kind: "scene" as const, id: stageScene.current } }, time, loop: 12 };
       if (glass) return drawFrame(ctx, frame, L, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, L.W, L.H);
+      clearAll(ctx);
       drawBackground(ctx, frame, L.W, L.H);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(fg, 0, 0);

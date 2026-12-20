@@ -206,7 +206,12 @@ export default function HeroWordmark() {
     // about 8 fill calls instead of thousands.
     const draw = (now: number) => {
       COLORS = document.documentElement.dataset.theme === "light" ? LIGHT_COLORS : DARK_COLORS;
-      ctx.clearRect(0, 0, W + side * 2, H);
+      // Clear every device pixel. (Clearing W + side*2 missed the last partial column, since the
+      // canvas is rounded up, so pixels passing through it built up into a line at the right edge.)
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
       const t = now - start;
       const s = step - 1;
       const paths = {

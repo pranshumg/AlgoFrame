@@ -738,7 +738,7 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, inp: RenderInput, w
 
 export function drawFrame(ctx: CanvasRenderingContext2D, inp: RenderInput, L: Layout, scale: number) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.clearRect(0, 0, L.W, L.H);
+  clearAll(ctx);
   drawBackground(ctx, inp, L.W, L.H);
   drawForeground(ctx, inp, L);
 }
@@ -759,6 +759,15 @@ export function drawForeground(ctx: CanvasRenderingContext2D, inp: RenderInput, 
 }
 
 /** Render to a fresh canvas at the given pixel scale. */
+/** Erases every pixel of a canvas, whatever transform is set. (Clearing by the unrounded layout
+ *  size can miss the last partial row or column, which then collects stray pixels.) */
+export function clearAll(ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
+}
+
 // Browsers can't draw canvases past these sizes (they come out blank), so big images are drawn
 // at a lower scale instead.
 const MAX_SIDE = 16384;

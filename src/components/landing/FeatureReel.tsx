@@ -17,7 +17,7 @@ import {
   usesGlass,
   type Layout,
   type RenderInput,
-} from "@/lib/render";
+ clearAll } from "@/lib/render";
 import { FONTS, THEMES, fontStack } from "@/lib/options";
 import { DEFAULTS, ANIM_DEFAULTS, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM, type ProblemCard } from "@/lib/problem";
@@ -454,7 +454,7 @@ export default function FeatureReel() {
           drawFrame(ctx, frame, b.L, k);
         } else {
           ctx.setTransform(k, 0, 0, k, 0, 0);
-          ctx.clearRect(0, 0, b.L.W, b.L.H);
+          clearAll(ctx);
           drawBackground(ctx, frame, b.L.W, b.L.H);
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.drawImage(b.fg!, 0, 0);

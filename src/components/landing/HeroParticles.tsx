@@ -5,6 +5,7 @@
 //  - every couple of seconds a ring ripples out from a random spot (like a submission landing),
 //  - around the cursor the dots bulge outward like a lens and glow green.
 
+import { clearAll } from "@/lib/render";
 import { useEffect, useRef } from "react";
 
 const GAP = 26;
@@ -77,7 +78,7 @@ export default function HeroParticles() {
       rings = rings.filter((r) => t - r.t0 < 2.6);
 
       ctx.setTransform(k, 0, 0, k, 0, 0);
-      ctx.clearRect(0, 0, W, H);
+      clearAll(ctx);
       const base = document.documentElement.dataset.theme === "light" ? [52, 44, 72] : [243, 239, 249];
       for (let j = 0; j < rows; j++) {
         const y0 = oy + j * GAP;

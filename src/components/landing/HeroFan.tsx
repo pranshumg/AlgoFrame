@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { highlight } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
-import { clearMeasureCache, drawBackground, drawForeground, layout, type Layout, type RenderInput } from "@/lib/render";
+import { clearMeasureCache, drawBackground, drawForeground, layout, type Layout, type RenderInput, clearAll } from "@/lib/render";
 import { fontStack } from "@/lib/options";
 import { DEFAULTS, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
@@ -79,7 +79,7 @@ export default function HeroFan() {
       if (!sh || !c) return;
       const ctx = c.getContext("2d")!;
       ctx.setTransform(sh.k, 0, 0, sh.k, 0, 0);
-      ctx.clearRect(0, 0, sh.L.W, sh.L.H);
+      clearAll(ctx);
       drawBackground(ctx, { ...sh.inp, time, loop: 12 }, sh.L.W, sh.L.H);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(sh.fg, 0, 0);

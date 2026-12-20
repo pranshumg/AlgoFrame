@@ -9,7 +9,7 @@ import {
   placeGlyphs,
   type Layout,
   type RenderInput,
-} from "./render";
+ clearAll } from "./render";
 
 const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
@@ -91,7 +91,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, deck: Deck, i: number, 
   const { inp, L } = deck.slides[i];
   const n = deck.slides.length;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  clearAll(ctx);
   drawBackground(ctx, base, W, H);
   drawWindow(ctx, inp, L.win);
   drawMarks(ctx, inp, L);
