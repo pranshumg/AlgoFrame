@@ -1658,3 +1658,17 @@ input[type="range"].range::-moz-range-thumb {
 [data-theme="light"] .ring-card { box-shadow: 0 30px 60px -28px rgba(50,35,100,.4), 0 0 0 1px rgba(30,20,60,.06); }
 /* very small phones: logo icon only in the navbar, so the links and switch fit */
 @media (max-width: 363px) { header .logo-live .display { display: none; } }
+
+/* Phone / tablet menu: a pixel burger key that matches the theme switch, and a panel under the navbar. */
+.menu-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--text);
+  background: var(--panel-2); border: 1.5px solid var(--line-2); box-shadow: 0 3px 0 0 var(--edge);
+  transition: transform .12s ease, box-shadow .12s ease; }
+.menu-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--edge); }
+@media (max-width: 639px) { .menu-btn { width: 36px; height: 36px; } }
+.menu-panel { position: absolute; left: 0; right: 0; top: 100%; z-index: 50;
+  background: var(--ink);
+  border-bottom: 1px solid var(--line); box-shadow: 0 24px 40px -20px rgba(0,0,0,.6);
+  opacity: 0; transform: translateY(-8px); pointer-events: none; visibility: hidden;
+  transition: opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1), visibility 0s linear .22s; }
+.menu-panel.is-open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.menu-panel nav { max-width: 520px; margin: 0 auto; }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "../Logo";
 import { ThemeToggle } from "../ThemeToggle";
+import { MobileMenu } from "./MobileMenu";
 import HeroWordmark from "./HeroWordmark";
 import FramesRing from "./FramesRing";
 import HeroFan from "./HeroFan";
@@ -73,12 +74,10 @@ export function Nav({ active }: { active?: "frames" | "scenes" }) {
               Studio
             </Link>
           </nav>
-          {/* phones: the links are hidden, so keep a way into the studio */}
-          <Link href="/studio" className={`${link} !px-2 lg:hidden`}>
-            Studio
-          </Link>
           <GithubStarButton />
           <ThemeToggle />
+          {/* phones and tablets: the links live in a menu */}
+          <MobileMenu active={active} />
         </div>
       </div>
     </header>
@@ -125,7 +124,7 @@ function Hero() {
         </Reveal>
 
         <Reveal delay={860}>
-          <dl className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13.5px] text-[var(--muted)]">
+          <dl className="mt-8 grid grid-cols-2 justify-items-center gap-x-8 gap-y-2.5 text-[13.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
             {[
               { n: FRAMES.length, l: "frames" },
               { n: SCENES.length, l: "live scenes" },

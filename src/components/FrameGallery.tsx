@@ -154,7 +154,7 @@ export default function FrameGallery() {
       <section className="relative isolate overflow-hidden">
         <div className="glow-violet pointer-events-none absolute right-[4%] top-[-25%] -z-10 h-[520px] w-[520px] opacity-60" />
         <div className="glow-ac pointer-events-none absolute bottom-[-55%] left-[-12%] -z-10 h-[460px] w-[760px] opacity-50" />
-        <div className={`${WRAP} grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]`}>
+        <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] items-center gap-12 py-14 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]`}>
           <div>
             <p className="eyebrow">Frame gallery</p>
             <h1 className="display mt-5 text-[46px] leading-[0.95] sm:text-[72px]">
