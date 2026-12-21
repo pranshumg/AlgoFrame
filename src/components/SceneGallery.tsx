@@ -43,7 +43,7 @@ const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
   peaks: "nature",
   forest: "nature",
   storm: "epic",
-  embers: "epic",
+  embers: "nature",
   comic: "epic",
   rooftop: "anime",
   neonrain: "anime",
@@ -51,25 +51,37 @@ const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
   dusktrain: "anime",
   lanterns: "anime",
   aura: "anime",
+  blackhole: "space",
+  aurora: "nature",
+  abyss: "nature",
+  outrun: "tech",
+  coderain: "tech",
+  holo: "epic",
+  graph: "tech",
+  chrome: "epic",
+  volcano: "nature",
+  planetrise: "space",
+  arcade: "tech",
+  prism: "epic",
 };
 const BLURB: Record<SceneId, string> = {
   space: "Nebula clouds, twinkling stars and a ringed planet. A shooting star crosses now and then.",
   warp: "Stars stream past from the centre, like the jump to lightspeed.",
   galaxy: "A two-armed spiral galaxy, slowly turning.",
   wormhole: "Glowing rings rush toward you while sparks spiral out of a bright core.",
-  city: "A striped sunset, a skyline with flickering windows and a neon grid rushing at you.",
-  circuit: "A dark circuit board with pulses of light racing along the traces.",
+  city: "A night skyline under the moon, warning lights blinking and traffic streaking past.",
+  circuit: "A circuit board with glowing traces, chips and pulses of light racing along them.",
   pixel: "Pixel-art night: blinking stars, drifting clouds and rolling hills.",
   sakura: "Soft sky, drifting clouds and cherry-blossom petals falling past.",
   planes: "A bright summer sky, fluffy clouds and paper planes gliding by with dotted trails.",
-  snowfall: "A soft winter dawn: snowy hills, frosted pines and snow drifting down.",
+  snowfall: "A winter evening: snowy mountains, a cabin with warm windows, frosted pines and snow falling softly.",
   bubbles: "Pastel mint, lilac and peach, with shimmering soap bubbles floating up.",
-  sea: "Sunset over the water, sparkling light and waves rolling in.",
+  sea: "A bright day at sea: a sailboat rocking, gulls gliding and sunlight glinting on the waves.",
   dunes: "Warm dunes, drifting clouds and sand blowing in the wind.",
-  peaks: "Mountains under a moon, with stars and aurora ribbons waving.",
-  forest: "A dark forest full of fireflies looping and blinking.",
+  peaks: "Moonlit mountain ranges fading into the mist, with stars twinkling overhead.",
+  forest: "A misty pine forest under the moon, with fireflies glowing and fading as they wander.",
   storm: "Rolling clouds, slanted rain and lightning cracking across the sky.",
-  embers: "Glowing embers rise through drifting smoke over a fiery glow.",
+  embers: "A campfire under the stars, flames flickering and sparks drifting up.",
   comic: "Bold rays turning behind halftone dots, straight out of a comic.",
   rooftop: "A school rooftop at sunset, with blossom petals blowing past the railing.",
   neonrain: "A rainy street at night, neon signs flickering and glowing on the wet road.",
@@ -77,6 +89,18 @@ const BLURB: Record<SceneId, string> = {
   dusktrain: "A train glides over an arched bridge as the sun sets on the water.",
   lanterns: "Paper lanterns float up from a lake into the stars.",
   aura: "A power-up: a blazing aura, speed lines, sparks and rocks lifting off the ground.",
+  blackhole: "A black hole bending light: a blazing disk, a lensed ring arching over the top and a razor-thin photon ring.",
+  aurora: "Northern lights ripple in green and violet curtains over snowy peaks, mirrored in a still lake.",
+  abyss: "Light shafts sway down into the deep while glowing jellyfish pulse their way up.",
+  outrun: "A striped retro sun, neon-edged mountains, palm trees and a glowing grid racing toward you.",
+  coderain: "Columns of glowing code pour down the screen in two layers of depth.",
+  holo: "Iridescent colours drift behind glossy silk ribbons, finished with fine film grain.",
+  graph: "A breadth-first search lights up a network hop by hop, labelling every node with its distance.",
+  chrome: "Liquid chrome blobs merge and split, reflecting a bright sky and a warm floor.",
+  volcano: "Lava runs down glowing channels while the crater throws sparks and a lit plume of smoke.",
+  planetrise: "A ringed gas giant with drifting cloud bands and two little moons, rising over a cratered horizon.",
+  arcade: "Pixel aliens march in formation while your ship fires back, with a score ticking up and CRT scanlines.",
+  prism: "A turning crystal splits white light into rainbow beams that sweep across the dark.",
 };
 
 const SAMPLE = {
@@ -96,7 +120,7 @@ const label = (id: SceneId) => SCENES.find((s) => s.id === id)?.label ?? id;
 
 export default function SceneGallery() {
   const [base, setBase] = useState<Partial<Settings> | null>(null);
-  const [sel, setSel] = useState<SceneId>("warp");
+  const [sel, setSel] = useState<SceneId>(SCENES[0].id);
   const [hl, setHl] = useState<Highlighted | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 

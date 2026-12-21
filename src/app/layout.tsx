@@ -26,7 +26,6 @@ export const metadata: Metadata = {
   title: "AlgoFrame: Turn Your Code into Beautiful Images",
   description:
     "Turn code into beautiful images for LinkedIn, X and blogs. Built for competitive programmers. Free, and your code never leaves your browser.",
-  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "https://algoframe.pranshumg.dev",

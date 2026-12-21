@@ -8,7 +8,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
 <p align="center">
   <a href="https://algoframe.pranshumg.dev"><img src="https://img.shields.io/badge/live-algoframe.pranshumg.dev-3ee68a?style=flat-square&labelColor=0b0a0f" alt="Live site"></a>
   <img src="https://img.shields.io/badge/frames-27-3ee68a?style=flat-square&labelColor=0b0a0f" alt="27 frames">
-  <img src="https://img.shields.io/badge/live%20scenes-24-3ee68a?style=flat-square&labelColor=0b0a0f" alt="24 live scenes">
+  <img src="https://img.shields.io/badge/live%20scenes-36-3ee68a?style=flat-square&labelColor=0b0a0f" alt="36 live scenes">
   <img src="https://img.shields.io/badge/themes-26-3ee68a?style=flat-square&labelColor=0b0a0f" alt="26 themes">
   <img src="https://img.shields.io/badge/runs-100%25%20in%20your%20browser-3ee68a?style=flat-square&labelColor=0b0a0f" alt="Runs in your browser">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3ee68a?style=flat-square&labelColor=0b0a0f" alt="MIT license"></a>
@@ -23,7 +23,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
   <b><a href="#run-it-on-your-computer">Run locally</a></b>
 </p>
 
-<p align="center"><img src="docs/readme/demo.gif" alt="AlgoFrame typing out a binary search in a MacBook frame on the Neon city scene" width="760"></p>
+<p align="center"><img src="docs/readme/demo.gif" alt="AlgoFrame typing out a binary search in a MacBook frame on the City lights scene" width="760"></p>
 
 <p align="center"><sub>Exported straight from AlgoFrame's Animate mode. The code types itself out and the scene loops forever.</sub></p>
 
@@ -40,7 +40,7 @@ That's it. No account, no upload, no watermark unless you add your own.
 | Feature | What you get | |
 | --- | --- | --- |
 | **27 frames** | MacBook, iPhone, Android, terminal, comic, 8-bit, glass, ticket, polaroid and more, in five styles | [browse →](https://algoframe.pranshumg.dev/frames) |
-| **24 live scenes** | Neon city, warp speed, sakura, thunderstorm, wormhole, lantern festival… drawn in code and looping in videos | [browse →](https://algoframe.pranshumg.dev/scenes) |
+| **36 live scenes** | Event horizon, aurora, liquid metal, graph network, synthwave, planet rise, deep sea, code rain… drawn in code and looping in videos | [browse →](https://algoframe.pranshumg.dev/scenes) |
 | **26 themes** | Tokyo Night, Dracula, One Dark Pro, Catppuccin, GitHub, black & white and more, highlighted by Shiki | [try →](https://algoframe.pranshumg.dev/studio) |
 | **24 languages** | C++, Python, Java, Rust, Go, TypeScript and more, picked automatically from the filename | [try →](https://algoframe.pranshumg.dev/studio) |
 | **8 code fonts** | JetBrains Mono, Fira Code, IBM Plex Mono, Space Mono and more, all self-hosted | [try →](https://algoframe.pranshumg.dev/studio) |
@@ -54,8 +54,8 @@ Every frame is drawn live with your theme and font, so it always matches your co
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/frame-macbook.png" alt="MacBook frame on the Neon city scene"><br><b>MacBook</b> · Neon city</td>
-    <td width="50%"><img src="docs/readme/frame-terminal.png" alt="Terminal frame on the Galaxy scene"><br><b>Terminal</b> · Galaxy</td>
+    <td width="50%"><img src="docs/readme/frame-macbook.png" alt="MacBook frame on the City lights scene"><br><b>MacBook</b> · City lights</td>
+    <td width="50%"><img src="docs/readme/frame-terminal.png" alt="Terminal frame on the Deep space scene"><br><b>Terminal</b> · Deep space</td>
   </tr>
   <tr>
     <td><img src="docs/readme/frame-comic.png" alt="Comic frame on the Comic burst scene"><br><b>Comic</b> · Comic burst</td>
@@ -80,13 +80,42 @@ Every frame is drawn live with your theme and font, so it always matches your co
 
 ## Scenes
 
-<img src="docs/readme/scenes.png" alt="A wall of AlgoFrame's live scenes: Neon city, Circuit, Pixel hills, Sakura sky, Lantern festival, Power aura, Night peaks and Fireflies" width="100%">
+<img src="docs/readme/scenes.png" alt="A wall of AlgoFrame's live scenes: Event horizon, Planet rise, City lights, Synthwave, Liquid metal, Crystal prism, Desert dunes and Night peaks" width="100%">
 
-24 backgrounds drawn entirely in code, so they're sharp at any size and loop seamlessly in GIF and MP4 exports:
+36 backgrounds drawn entirely in code, so they're sharp at any size and loop seamlessly in GIF and MP4 exports:
 
-| Space | Cities & nature | Light | Anime-style | Wild |
-| --- | --- | --- | --- | --- |
-| Deep space<br>Warp speed<br>Galaxy<br>Comet sky | Neon city<br>Sunset sea<br>Desert dunes<br>Night peaks<br>Fireflies | Sakura sky<br>Paper planes<br>Snowfall<br>Bubbles | Sakura rooftop<br>Neon rain<br>Dusk train<br>Lantern festival<br>Power aura | Circuit<br>Pixel hills<br>Comic burst<br>Thunderstorm<br>Wormhole<br>Ember storm |
+| Space | Cities & tech | Nature | Light | Anime-style | Wild |
+| --- | --- | --- | --- | --- | --- |
+| Deep space<br>Warp speed<br>Galaxy<br>Event horizon<br>Planet rise<br>Wormhole | City lights<br>Synthwave<br>Circuit<br>Code rain<br>Graph network<br>Pixel hills<br>Retro arcade | Aurora<br>Volcano night<br>Deep sea<br>Ocean breeze<br>Desert dunes<br>Night peaks<br>Fireflies<br>Campfire | Sakura sky<br>Paper planes<br>Snowfall<br>Bubbles | Sakura rooftop<br>Neon rain<br>Comet sky<br>Dusk train<br>Lantern festival<br>Power aura | Holo silk<br>Liquid metal<br>Crystal prism<br>Thunderstorm<br>Comic burst |
+
+### Premium scenes
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/scene-blackhole.jpg" alt="Event horizon: a black hole with a glowing tilted accretion disk and a lensed ring"><br><b>Event horizon</b> · light bending around a black hole</td>
+    <td width="50%"><img src="docs/readme/scene-aurora.jpg" alt="Aurora: green and violet northern lights over mountains, mirrored in a lake"><br><b>Aurora</b> · northern lights over a mirror lake</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/scene-outrun.jpg" alt="Synthwave: a striped retro sun, palm trees and a neon grid"><br><b>Synthwave</b> · a neon grid racing to the horizon</td>
+    <td><img src="docs/readme/scene-abyss.jpg" alt="Deep sea: light shafts and glowing jellyfish"><br><b>Deep sea</b> · glowing jellyfish in the light</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/scene-coderain.jpg" alt="Code rain: glowing green code falling in columns"><br><b>Code rain</b> · code pouring down in layers</td>
+    <td><img src="docs/readme/scene-holo.jpg" alt="Holo silk: iridescent colours and glossy ribbons"><br><b>Holo silk</b> · iridescent silk and film grain</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/scene-graph.jpg" alt="Graph network: a breadth-first search lighting up nodes with their distances"><br><b>Graph network</b> · a BFS lighting up hop by hop</td>
+    <td><img src="docs/readme/scene-chrome.jpg" alt="Liquid metal: chrome blobs merging and splitting"><br><b>Liquid metal</b> · chrome that merges and splits</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/scene-volcano.jpg" alt="Volcano night: lava channels, flying sparks and a glowing smoke plume"><br><b>Volcano night</b> · lava, sparks and a lit plume</td>
+    <td><img src="docs/readme/scene-planetrise.jpg" alt="Planet rise: a ringed gas giant over a cratered moon"><br><b>Planet rise</b> · a ringed giant over a moon</td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/scene-arcade.jpg" alt="Retro arcade: pixel aliens marching, a ship firing and a score counter"><br><b>Retro arcade</b> · pixel aliens and a ticking score</td>
+    <td><img src="docs/readme/scene-prism.jpg" alt="Crystal prism: a turning crystal splitting light into rainbow beams"><br><b>Crystal prism</b> · white light split into rainbows</td>
+  </tr>
+</table>
 
 ## Export and share
 
@@ -155,7 +184,7 @@ npm start
 | --- | --- |
 | `src/lib/render.ts` | The renderer. `layout()` works out sizes and line wrapping, `drawFrame()` draws to a canvas, and `renderToSVG()` writes an SVG from the same layout. |
 | `src/lib/frames.ts` | Every frame design, drawn as shapes for both canvas and SVG. |
-| `src/lib/scenes.ts` | The 24 live scenes, cached in layers so they stay smooth. |
+| `src/lib/scenes.ts` | The 36 live scenes, cached in layers so they stay smooth. |
 | `src/lib/highlight*.ts` | Shiki in a Web Worker. Themes and languages load only when first used. |
 | `src/lib/animate.ts` | The typing animation. |
 | `src/lib/exporters.ts` | MP4 and GIF export. |

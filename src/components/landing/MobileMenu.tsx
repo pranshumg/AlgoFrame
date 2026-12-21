@@ -5,6 +5,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { FRAMES } from "@/lib/frames";
+import { SCENES } from "@/lib/scenes";
 
 const BURGER = ["#######", ".......", "#######", ".......", "#######"];
 const CROSS = ["##...##", ".##.##.", "...#...", ".##.##.", "##...##"];
@@ -62,7 +64,7 @@ export function MobileMenu({ active }: { active?: "frames" | "scenes" }) {
       <div id="mobile-menu" className={`menu-panel ${open ? "is-open" : ""}`} aria-hidden={!open}>
         <nav className="flex flex-col gap-1 p-3" aria-label="Site">
           <Link href="/frames" className={item(active === "frames")} onClick={close} tabIndex={open ? 0 : -1}>
-            Frames <span className="pix text-[11px] text-[var(--faint)]">27</span>
+            Frames <span className="pix text-[11px] text-[var(--faint)]">{FRAMES.length}</span>
           </Link>
           <Link href="/scenes" className={item(active === "scenes")} onClick={close} tabIndex={open ? 0 : -1}>
             <span className="flex items-center gap-2">
@@ -71,7 +73,7 @@ export function MobileMenu({ active }: { active?: "frames" | "scenes" }) {
                 live
               </b>
             </span>
-            <span className="pix text-[11px] text-[var(--faint)]">24</span>
+            <span className="pix text-[11px] text-[var(--faint)]">{SCENES.length}</span>
           </Link>
           <a href="/#features" className={item(false)} onClick={close} tabIndex={open ? 0 : -1}>
             Features

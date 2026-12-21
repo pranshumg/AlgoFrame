@@ -124,7 +124,7 @@ function Hero() {
         </Reveal>
 
         <Reveal delay={860}>
-          <dl className="mt-8 grid grid-cols-2 justify-items-center gap-x-8 gap-y-2.5 text-[13.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
+          <dl className="hero-stats mt-8 grid grid-cols-2 justify-items-center gap-x-8 gap-y-2.5 text-[13.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
             {[
               { n: FRAMES.length, l: "frames" },
               { n: SCENES.length, l: "live scenes" },
@@ -320,7 +320,7 @@ function ScenesSection() {
               Backgrounds that <span className="verdict-word">move.</span>
             </>
           }
-          sub="Warp speed, neon cities, thunderstorms, wormholes. Drawn in code, looping perfectly in your GIFs and videos."
+          sub="Black holes, city lights, thunderstorms, campfires. Drawn in code, looping perfectly in your GIFs and videos."
         />
       </div>
       <Reveal delay={150} className="mt-12">

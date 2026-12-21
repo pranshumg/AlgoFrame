@@ -75,7 +75,7 @@ int main() {
 }`;
 
 const FRAME_CYCLE: FrameId[] = ["macbook", "terminal", "comic", "polaroid", "gaming", "arcade", "notebook", "glass"];
-const SCENE_CYCLE: SceneId[] = ["neonrain", "cometsky", "embers", "aura"];
+const SCENE_CYCLE: SceneId[] = ["blackhole", "aurora", "outrun", "abyss", "neonrain", "holo"];
 const STYLE_CYCLE: [string, string][] = [
   ["tokyo-night", "jetbrains"],
   ["dracula", "fira"],
@@ -132,7 +132,7 @@ const CHAPTERS: Chapter[] = [
     color: "#ff5ca8",
     kicker: "Live scenes",
     title: "Backgrounds that breathe.",
-    body: `${SCENES.length} animated scenes drawn in code, from neon rain to a power-up aura. They move in the preview and loop seamlessly in GIF and MP4.`,
+    body: `${SCENES.length} animated scenes drawn in code, from a black hole to northern lights. They move in the preview and loop seamlessly in GIF and MP4.`,
     chips: ["Animated", "Seamless loops", "Light & dark"],
   },
   {
