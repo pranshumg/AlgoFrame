@@ -109,7 +109,7 @@ bool unite(int a, int b) {
     return best`,
   },
   {
-    frame: "arcade", bg: { kind: "scene", id: "city" }, theme: "night-owl", font: "jetbrains", file: "gcd.c", lang: "c",
+    frame: "arcade", bg: { kind: "scene", id: "outrun" }, theme: "night-owl", font: "jetbrains", file: "gcd.c", lang: "c",
     code: `long long gcd(long long a, long long b) {
     while (b) {
         long long t = a % b;

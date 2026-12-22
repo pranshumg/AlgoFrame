@@ -6,7 +6,7 @@ const IMAGE = {
   url: "/opengraph-image.jpg",
   width: 1200,
   height: 630,
-  alt: "AlgoFrame: turn your code into beautiful images. A binary search solution shown in a laptop frame on a night city skyline.",
+  alt: "AlgoFrame: turn your code into beautiful images. A binary search solution shown in a laptop frame on a synthwave sunset scene.",
 };
 
 export function pageMeta(title: string, description: string, path: string): Metadata {

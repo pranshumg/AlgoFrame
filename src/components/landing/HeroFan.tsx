@@ -32,7 +32,7 @@ print(gcd(84, 36))  # 12`,
   },
   {
     frame: "macbook",
-    scene: "city",
+    scene: "outrun",
     theme: "tokyo-night",
     file: "binary_search.cpp",
     lang: "cpp",

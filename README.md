@@ -23,7 +23,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
   <b><a href="#run-it-on-your-computer">Run locally</a></b>
 </p>
 
-<p align="center"><img src="docs/readme/demo.gif" alt="AlgoFrame typing out a binary search in a MacBook frame on the City lights scene" width="760"></p>
+<p align="center"><img src="docs/readme/demo.gif" alt="AlgoFrame typing out a binary search in a MacBook frame on the Synthwave scene" width="760"></p>
 
 <p align="center"><sub>Exported straight from AlgoFrame's Animate mode. The code types itself out and the scene loops forever.</sub></p>
 
@@ -54,7 +54,7 @@ Every frame is drawn live with your theme and font, so it always matches your co
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/frame-macbook.png" alt="MacBook frame on the City lights scene"><br><b>MacBook</b> · City lights</td>
+    <td width="50%"><img src="docs/readme/frame-macbook.png" alt="MacBook frame on the Synthwave scene"><br><b>MacBook</b> · Synthwave</td>
     <td width="50%"><img src="docs/readme/frame-terminal.png" alt="Terminal frame on the Deep space scene"><br><b>Terminal</b> · Deep space</td>
   </tr>
   <tr>
