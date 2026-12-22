@@ -94,8 +94,11 @@ export default function FramesRing() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let last = performance.now();
+    let seen = false;
+    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: "150px" });
+    if (ring.current?.parentElement) io.observe(ring.current.parentElement);
     const tick = (now: number) => {
-      if (motionPaused()) {
+      if (motionPaused() || !seen) {
         raf = requestAnimationFrame(tick);
         return;
       }
@@ -110,7 +113,10 @@ export default function FramesRing() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+    };
   }, []);
 
   const n = PICKS.length;

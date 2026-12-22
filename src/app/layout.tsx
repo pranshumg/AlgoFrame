@@ -20,6 +20,7 @@ import "@fontsource/ubuntu-mono/700.css";
 import "@fontsource/ubuntu-mono/400-italic.css";
 import "@fontsource-variable/inconsolata/index.css";
 import "./globals.css";
+import OffscreenPause from "@/components/OffscreenPause";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://algoframe.pranshumg.dev"),
@@ -65,7 +66,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </>
         )}
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <OffscreenPause />
+      </body>
     </html>
   );
 }

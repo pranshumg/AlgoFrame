@@ -6,57 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A grid whose cards light up their border and surface where the cursor is. */
-export function Spotlight({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  return (
-    <div
-      ref={ref}
-      className={className}
-      onPointerMove={(e) => {
-        const cards = ref.current?.querySelectorAll<HTMLElement>(".spot-card");
-        cards?.forEach((c) => {
-          const r = c.getBoundingClientRect();
-          c.style.setProperty("--mx", `${e.clientX - r.left}px`);
-          c.style.setProperty("--my", `${e.clientY - r.top}px`);
-        });
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Counts up to `to` the first time it scrolls into view. */
-export function CountUp({ to, suffix = "", ms = 1400 }: { to: number; suffix?: string; ms?: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [v, setV] = useState(to); // the real number, until the count starts
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduced()) return setV(to);
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const t0 = performance.now();
-      const tick = (now: number) => {
-        const p = Math.min(1, (now - t0) / ms);
-        setV(Math.round(to * (1 - Math.pow(1 - p, 3))));
-        if (p < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [to, ms]);
-  return (
-    <span ref={ref} className="tabular-nums">
-      {v}
-      {suffix}
-    </span>
-  );
-}
-
 /** Fills a line as the section scrolls past, and lights up each step as the line reaches it. */
 export function ScrollTrack({ steps }: { steps: { n: string; t: string; d: string }[] }) {
   const ref = useRef<HTMLOListElement>(null);

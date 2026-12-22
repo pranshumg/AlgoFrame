@@ -171,11 +171,12 @@ export default function HeroFan() {
       target.y = e.clientY / window.innerHeight - 0.5;
     };
     const tick = () => {
+      raf = requestAnimationFrame(tick);
+      if (Math.abs(target.x - cur.x) + Math.abs(target.y - cur.y) < 0.0005) return; // nothing to move
       cur.x += (target.x - cur.x) * 0.06;
       cur.y += (target.y - cur.y) * 0.06;
       el.style.setProperty("--px", cur.x.toFixed(4));
       el.style.setProperty("--py", cur.y.toFixed(4));
-      raf = requestAnimationFrame(tick);
     };
     window.addEventListener("pointermove", on, { passive: true });
     raf = requestAnimationFrame(tick);

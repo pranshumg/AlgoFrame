@@ -9,7 +9,7 @@ import HeroFan from "./HeroFan";
 import HeroParticles from "./HeroParticles";
 import { GithubStarButton, REPO_URL } from "./GithubPill";
 import ScenesWall from "./ScenesWall";
-import { CountUp, Magnetic, RotatingWord, ScrollTrack, VerdictStamp } from "./Fx";
+import { Magnetic, RotatingWord, ScrollTrack, VerdictStamp } from "./Fx";
 import Reveal from "./Reveal";
 import FeatureReel from "./FeatureReel";
 import CtaWall from "./CtaWall";
@@ -46,7 +46,7 @@ export function Nav({ active }: { active?: "frames" | "scenes" }) {
   const link =
     "whitespace-nowrap rounded-[10px] px-3 py-2 text-[15px] xl:px-4 font-[550] text-[var(--nav)] transition hover:bg-[var(--panel-2)] hover:text-[var(--text)]";
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_84%,transparent)] backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_95%,transparent)]">
       <div className={`${WRAP} flex h-[60px] items-center sm:h-[68px] justify-between gap-4`}>
         <Logo size="clamp(20px, 1.1vw + 13px, 25px)" mark={36} markClass="h-[30px] w-[30px] sm:h-9 sm:w-9" />
         <div className="flex items-center gap-1 sm:gap-2">
@@ -137,7 +137,8 @@ function Hero() {
               <div key={x.l} className="flex items-center gap-2">
                 <dt className="flex items-center font-mono font-bold text-[var(--text)]">
                   {i > 0 && <span className="mr-6 hidden h-1 w-1 rounded-full bg-[var(--line-2)] sm:block" />}
-                  <CountUp to={x.n} suffix={x.s ?? ""} />
+                  {x.n}
+                  {x.s}
                 </dt>
                 <dd>{x.l}</dd>
               </div>

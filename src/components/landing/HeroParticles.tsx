@@ -21,13 +21,16 @@ export default function HeroParticles() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let W = 0, H = 0, k = 1;
     let cols = 0, rows = 0, ox = 0, oy = 0;
+    let left = 0, top = 0; // where the canvas sits on the page
     const mouse = { x: -9999, y: -9999, tx: -9999, ty: -9999 };
     type Ring = { x: number; y: number; t0: number; hue: number };
     let rings: Ring[] = [];
 
     const resize = () => {
       const r = c.getBoundingClientRect();
-      k = Math.min(2, window.devicePixelRatio || 1);
+      k = Math.min(1.5, window.devicePixelRatio || 1);
+      left = r.left + window.scrollX;
+      top = r.top + window.scrollY;
       W = r.width;
       H = r.height;
       c.width = Math.round(W * k);
@@ -39,12 +42,14 @@ export default function HeroParticles() {
     };
     resize();
 
+    // Only remember the position here; the drawing loop does the work once per frame. (Measuring
+    // the page or setting a style on the whole hero for every mouse event made it stutter.)
+    const spot = c.parentElement?.querySelector<HTMLElement>(".hero2-spot");
+    let movedAt = -1e4;
     const onMove = (e: PointerEvent) => {
-      const r = c.getBoundingClientRect();
-      mouse.tx = e.clientX - r.left;
-      mouse.ty = e.clientY - r.top;
-      c.parentElement?.style.setProperty("--hx", `${mouse.tx}px`);
-      c.parentElement?.style.setProperty("--hy", `${mouse.ty}px`);
+      mouse.tx = e.pageX - left;
+      mouse.ty = e.pageY - top;
+      movedAt = performance.now();
     };
     const onLeave = () => ((mouse.tx = -9999), (mouse.ty = -9999));
     window.addEventListener("resize", resize);
@@ -55,9 +60,14 @@ export default function HeroParticles() {
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     io.observe(c);
 
+    // Dots that look alike are drawn together: a few dozen fills instead of thousands.
+    const LEVELS = 24;
+    const plain: number[][] = Array.from({ length: LEVELS + 1 }, () => []);
+
     const LENS = 170; // cursor radius
     let nextRing = performance.now() + 600;
     let raf = 0;
+    let lastDraw = 0;
 
     const draw = (now: number) => {
       const t = now / 1000;
@@ -125,6 +135,10 @@ export default function HeroParticles() {
           }
           const a = Math.min(1, glow) * vfade;
           if (a < 0.03) continue;
+          if (g + v + b === 0) {
+            plain[Math.max(1, Math.round(a * LEVELS))].push(x, y);
+            continue;
+          }
           // mix: white base → green (cursor), violet / blue (ripples)
           const mix = Math.min(1, g + v + b);
           // base dot colour: near-white on dark, ink on light
@@ -139,6 +153,16 @@ export default function HeroParticles() {
           ctx.fill();
         }
       }
+      ctx.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`;
+      for (let l = 1; l <= LEVELS; l++) {
+        const p = plain[l];
+        if (!p.length) continue;
+        ctx.globalAlpha = l / LEVELS;
+        ctx.beginPath();
+        for (let q = 0; q < p.length; q += 2) ctx.rect(p[q] - 1.15, p[q + 1] - 1.15, 2.3, 2.3);
+        ctx.fill();
+        p.length = 0;
+      }
       ctx.globalAlpha = 1;
     };
 
@@ -146,6 +170,11 @@ export default function HeroParticles() {
       raf = requestAnimationFrame(tick);
       if (motionPaused()) return;
       if (!seen || document.hidden) return;
+      // Every frame while the mouse moves, so the dots keep up with it; otherwise 30 a second.
+      const active = now - movedAt < 700;
+      if (!active && now - lastDraw < 30) return;
+      if (active && spot && mouse.tx > -9000) spot.style.transform = `translate(${mouse.tx}px, ${mouse.ty}px)`;
+      lastDraw = now;
       draw(now);
     };
     if (reduce) draw(performance.now());

@@ -142,29 +142,3 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
     </button>
   );
 }
-
-export function Button({
-  children,
-  onClick,
-  variant = "ghost",
-  title,
-  disabled,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  variant?: "primary" | "ghost";
-  title?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      onClick={onClick}
-      disabled={disabled}
-      className={`btn ${variant === "primary" ? "btn-ac" : ""}`}
-    >
-      {children}
-    </button>
-  );
-}

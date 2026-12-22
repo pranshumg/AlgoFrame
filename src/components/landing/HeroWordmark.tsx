@@ -144,6 +144,8 @@ export default function HeroWordmark() {
           !filled.has(key(c.tx + step, c.ty + step));
       }
       cells = next;
+      still = null;
+      settled = false;
       H = off.height + ext + pad * 2;
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -157,6 +159,7 @@ export default function HeroWordmark() {
       canvas.style.height = `${H}px`;
       canvas.style.margin = `${-pad}px ${-side}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      place();
       if (!started) {
         // Let the page finish loading first, so the fly-in doesn't compete with start-up work.
         await pageSettled();
@@ -168,7 +171,23 @@ export default function HeroWordmark() {
       if (reduce) draw(start);
     };
 
+    // Where the canvas sits on the page, so mouse events don't have to measure it each time.
+    let left = 0;
+    let top = 0;
+    const place = () => {
+      const r = canvas.getBoundingClientRect();
+      left = r.left + window.scrollX;
+      top = r.top + window.scrollY;
+    };
+
     const STEP = 1000 / 60;
+
+    // Once every cell is home, the word is one saved picture plus a few flashes, which is far
+    // cheaper than drawing thousands of squares again on every frame.
+    let settled = false;
+    let still: HTMLCanvasElement | null = null;
+    let stillKey = "";
+    let flashing = false;
 
     // One physics step. Run at a fixed 60 steps per second, however many frames the screen shows,
     // so a dropped frame makes the letters jump ahead instead of slowing down.
@@ -176,8 +195,10 @@ export default function HeroWordmark() {
       const R = Math.max(70, W * 0.07);
       // Random flashes (the "frame being re-rendered" shimmer): rare and calm.
       if (t > 1400 && Math.random() < 0.35) cells[(Math.random() * cells.length) | 0].flash = 1;
+      let home = cells.length > 0;
       for (const c of cells) {
-        if (t > c.delay) {
+        if (t <= c.delay) home = false;
+        else {
           c.vx = (c.vx + (c.tx - c.x) * 0.075) * 0.8;
           c.vy = (c.vy + (c.ty - c.y) * 0.075) * 0.8;
           const dx = c.x - mouse.x;
@@ -198,20 +219,81 @@ export default function HeroWordmark() {
             c.vx = c.vy = 0;
           }
         }
+        if (c.x !== c.tx || c.y !== c.ty) home = false;
         c.flash *= 0.95;
       }
+      settled = home;
+    };
+
+    const drawStill = () => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(still!, 0, 0);
+      ctx.restore();
+    };
+
+    const drawFlashes = (list: Cell[]) => {
+      ctx.fillStyle = COLORS.flash;
+      for (const c of list) {
+        ctx.globalAlpha = c.flash;
+        ctx.fillRect(Math.round(c.x), Math.round(c.y), step - 1, step - 1);
+      }
+      ctx.globalAlpha = 1;
     };
 
     // Draw every cell. Cells are grouped by colour into a few paths, so the whole word takes
     // about 8 fill calls instead of thousands.
     const draw = (now: number) => {
       COLORS = document.documentElement.dataset.theme === "light" ? LIGHT_COLORS : DARK_COLORS;
+      const theme = document.documentElement.dataset.theme ?? "";
+      const key = `${theme}|${canvas.width}x${canvas.height}|${cells.length}`;
+      if (settled) {
+        const flashes = cells.filter((c) => c.flash > 0.04);
+        if (still && stillKey === key) {
+          if (!flashes.length && !flashing) return; // the picture on screen is already right
+          drawStill();
+          drawFlashes(flashes);
+          flashing = flashes.length > 0;
+          return;
+        }
+      }
+      // The mouse only disturbs one area: keep the saved picture and redraw just that part.
+      let near = cells;
+      let part = false;
+      if (still && stillKey === key && !settled) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const c of cells) {
+          if (c.x === c.tx && c.y === c.ty) continue;
+          x0 = Math.min(x0, c.x, c.tx);
+          y0 = Math.min(y0, c.y, c.ty);
+          x1 = Math.max(x1, c.x, c.tx);
+          y1 = Math.max(y1, c.y, c.ty);
+        }
+        const m = step + ext + 1;
+        x0 = Math.floor(x0 - m);
+        y0 = Math.floor(y0 - m);
+        x1 = Math.ceil(x1 + m);
+        y1 = Math.ceil(y1 + m);
+        if (x1 - x0 < W * 0.7) {
+          part = true;
+          near = cells.filter((c) => c.x + m > x0 && c.x - m < x1 && c.y + m > y0 && c.y - m < y1);
+          drawStill();
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x0, y0, x1 - x0, y1 - y0);
+          ctx.clip();
+          ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+        }
+      }
       // Clear every device pixel. (Clearing W + side*2 missed the last partial column, since the
       // canvas is rounded up, so pixels passing through it built up into a line at the right edge.)
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.restore();
+      if (!part) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
       const t = now - start;
       const s = step - 1;
       const paths = {
@@ -219,7 +301,7 @@ export default function HeroWordmark() {
         shadowWf: new Path2D(), shadowGf: new Path2D(), faceWf: new Path2D(), faceGf: new Path2D(),
       };
       const flashes: Cell[] = [];
-      for (const c of cells) {
+      for (const c of near) {
         const arrived = reduce || t > c.delay;
         const x = Math.round(c.x);
         const y = Math.round(c.y);
@@ -241,12 +323,18 @@ export default function HeroWordmark() {
         ctx.fillStyle = color;
         ctx.fill(path);
       }
-      ctx.fillStyle = COLORS.flash;
-      for (const c of flashes) {
-        ctx.globalAlpha = c.flash;
-        ctx.fillRect(Math.round(c.x), Math.round(c.y), s, s);
-      }
       ctx.globalAlpha = 1;
+      if (part) ctx.restore();
+      if (settled) {
+        still = document.createElement("canvas");
+        still.width = canvas.width;
+        still.height = canvas.height;
+        still.getContext("2d")!.drawImage(canvas, 0, 0);
+        stillKey = key;
+      }
+      const lit = part ? cells.filter((c) => c.flash > 0.04) : flashes;
+      drawFlashes(lit);
+      flashing = lit.length > 0 || !settled;
     };
 
     const loop = (now: number) => {
@@ -268,9 +356,8 @@ export default function HeroWordmark() {
     const onMove = (e: PointerEvent) => {
       // The scatter is for a mouse or trackpad only: touches on phones and tablets don't push pixels.
       if (e.pointerType !== "mouse") return;
-      const r = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - r.left;
-      mouse.y = e.clientY - r.top;
+      mouse.x = e.pageX - left;
+      mouse.y = e.pageY - top;
     };
     const onLeave = () => {
       mouse.x = mouse.y = -1e4;

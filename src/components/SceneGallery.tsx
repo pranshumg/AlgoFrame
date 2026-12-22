@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { paintScene, prepareScene, sceneDataUrl, SCENES, type SceneId } from "@/lib/scenes";
+import { paintScene, prepareScene, SCENES, type SceneId } from "@/lib/scenes";
 import { fontStack } from "@/lib/options";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
@@ -308,12 +308,15 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   };
 
   // After each switch (once the wipe is done), get the next and previous scenes ready.
+  // On arrival this waits a little longer, so the first scene starts smoothly.
+  const arrived = useRef(false);
   useEffect(() => {
     const t = setTimeout(() => {
       const i = SCENES.findIndex((x) => x.id === sel);
       prepare(SCENES[(i + 1) % SCENES.length].id);
       prepare(SCENES[(i - 1 + SCENES.length) % SCENES.length].id);
-    }, 1200);
+    }, arrived.current ? 1200 : 3000);
+    arrived.current = true;
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
@@ -323,6 +326,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let seen = true;
+    let frames = 0;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     if (box.current) io.observe(box.current);
     const t0 = performance.now();
@@ -354,6 +358,8 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       }
       const t = reduce ? undefined : (now - t0) / 1000;
       paint(back.current, shown.current, t);
+      // The first frame takes longest, so the scene fades in once it is running smoothly.
+      if (++frames === 3 && back.current) back.current.style.opacity = "1";
       if (incoming.current) paint(front.current, incoming.current, t);
       // autoplay
       if (auto && !hold.current && !reduce) {
@@ -433,7 +439,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
 
   return (
     <section ref={box} className="theatre force-dark relative isolate flex min-h-[calc(100svh-60px)] flex-col overflow-hidden sm:min-h-[calc(100svh-68px)]">
-      <canvas ref={back} className="absolute inset-0 -z-20 h-full w-full" aria-hidden="true" />
+      <canvas ref={back} className="absolute inset-0 -z-20 h-full w-full opacity-0 transition-opacity duration-500" aria-hidden="true" />
       <canvas
         key={wipe?.n ?? "idle"}
         ref={front}
@@ -467,7 +473,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
             <Link href={hrefFor(sel)} className="btn btn-ac btn-lg btn-shine">
               Use this scene <Arrow />
             </Link>
-            <a href="#try" className="btn btn-lg !border-white/20 !bg-black/40 backdrop-blur">
+            <a href="#try" className="btn btn-lg !border-white/20 !bg-black/60">
               See it behind code
             </a>
           </div>
@@ -479,7 +485,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
 
       {/* dock */}
       <div
-        className="relative z-10 border-t border-white/10 bg-black/45 backdrop-blur-md"
+        className="relative z-10 border-t border-white/10 bg-black/70"
         onPointerEnter={() => (hold.current = true)}
         onPointerLeave={() => (hold.current = false)}
       >
@@ -488,7 +494,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
             ‹
           </button>
           <div ref={strip} className="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto px-1 py-1">
-            {SCENES.map((sc) => {
+            {SCENES.map((sc, i) => {
               const on = sc.id === sel;
               return (
                 <button
@@ -503,7 +509,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
                     on ? "border-[var(--ac)]" : "border-white/10 opacity-60 hover:opacity-100"
                   }`}
                 >
-                  <DockThumb id={sc.id} />
+                  <DockThumb i={i} />
                   {on && <span ref={bar} className="absolute bottom-0 left-0 h-[3px] w-0 bg-[var(--ac)]" />}
                 </button>
               );
@@ -526,12 +532,21 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   );
 }
 
-function DockThumb({ id }: { id: SceneId }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => setSrc(sceneDataUrl(id, 148, 92, 1)), 40);
-    return () => clearTimeout(t);
-  }, [id]);
-  // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full bg-white/5" />;
+/**
+ * The small pictures in the strip come from one ready-made image (6 per row, in the order of
+ * SCENES), because drawing all of them on arrival made the first scene stutter.
+ * Changed, added or reordered a scene? Make public/scene-thumbs.webp again (148 × 92 each).
+ */
+function DockThumb({ i }: { i: number }) {
+  const rows = Math.ceil(SCENES.length / 6);
+  return (
+    <span
+      className="block h-full w-full bg-white/5"
+      style={{
+        backgroundImage: "url(/scene-thumbs.webp)",
+        backgroundSize: `600% ${rows * 100}%`,
+        backgroundPosition: `${((i % 6) / 5) * 100}% ${(Math.floor(i / 6) / (rows - 1)) * 100}%`,
+      }}
+    />
+  );
 }

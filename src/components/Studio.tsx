@@ -564,7 +564,7 @@ export default function Studio() {
   return (
     <div className="studio-bg min-h-screen bg-[var(--ink)] text-[var(--text)]">
       {/* ---------- top bar ---------- */}
-      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_85%,transparent)] px-3 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_96%,transparent)] px-3 sm:px-5">
         <span className="aurora-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]" aria-hidden="true" />
         <div className="flex min-w-0 items-center gap-3">
           <Logo sub="studio" />
@@ -627,9 +627,9 @@ export default function Studio() {
           <div className="stage-spot pointer-events-none absolute inset-0" aria-hidden="true" />
           {/* live ambient glow, tinted with your background colours */}
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            <span className="stage-blob stage-blob-a" style={{ background: glowColors[0] }} />
-            <span className="stage-blob stage-blob-b" style={{ background: glowColors[glowColors.length - 1] }} />
-            <span className="stage-blob stage-blob-c" style={{ background: glowColors[Math.floor(glowColors.length / 2)] }} />
+            <span className="stage-blob stage-blob-a" style={{ color: glowColors[0] }} />
+            <span className="stage-blob stage-blob-b" style={{ color: glowColors[glowColors.length - 1] }} />
+            <span className="stage-blob stage-blob-c" style={{ color: glowColors[Math.floor(glowColors.length / 2)] }} />
           </div>
           {/* preview toolbar */}
           <div className="relative z-10 flex items-center justify-between gap-3 px-3 pt-3 sm:px-4 sm:pt-4">
