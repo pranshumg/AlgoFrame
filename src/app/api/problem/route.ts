@@ -15,6 +15,9 @@ type CfProblem = { contestId?: number; index: string; name: string; rating?: num
 const UA = "AlgoFrame/0.1 (+https://algoframe.pranshumg.dev; problem card lookup)";
 const CACHE = { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" };
 
+/** An error whose message is meant for the person using the site. */
+class LookupError extends Error {}
+
 function fail(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
@@ -51,12 +54,12 @@ async function codeforces(contestId: number, index: string, gym: boolean): Promi
   } catch {
     /* fall through */
   }
-  if (gym) throw new Error("Gym problems can't be looked up. Fill in the details by hand.");
+  if (gym) throw new LookupError("Gym problems can't be looked up. Fill in the details by hand.");
   // 2. The whole problemset (bigger, cached by the server for a day).
   const all = await getJson("https://codeforces.com/api/problemset.problems");
-  if (all.status !== "OK") throw new Error("Codeforces didn't answer. Try again in a minute.");
+  if (all.status !== "OK") throw new LookupError("Codeforces didn't answer. Try again in a minute.");
   const p = (all.result.problems as CfProblem[]).find((x) => x.contestId === contestId && x.index.toUpperCase() === index);
-  if (!p) throw new Error(`Couldn't find problem ${contestId}${index} on Codeforces.`);
+  if (!p) throw new LookupError(`Couldn't find problem ${contestId}${index} on Codeforces.`);
   return shape(p);
 }
 
@@ -69,7 +72,7 @@ async function leetcode(slug: string, cn: boolean): Promise<Partial<ProblemCard>
     body: JSON.stringify({ query, variables: { titleSlug: slug } }),
   });
   const q = d?.data?.question;
-  if (!q) throw new Error("Couldn't find that problem on LeetCode.");
+  if (!q) throw new LookupError("Couldn't find that problem on LeetCode.");
   const difficulty = ["Easy", "Medium", "Hard"].includes(q.difficulty) ? q.difficulty : "";
   return {
     platform: "lc",
@@ -112,7 +115,7 @@ async function atcoder(contest: string, task: string): Promise<Partial<ProblemCa
     const m = /<title>\s*([\s\S]*?)\s*<\/title>/i.exec(html);
     if (m) name = decode(m[1]).replace(/^[A-Z][0-9]*\s*-\s*/, "").replace(/\s*\|\s*AtCoder\s*$/i, "");
   } catch (e) {
-    if (e instanceof Error && e.message === "not found") throw new Error("Couldn't find that problem on AtCoder.");
+    if (e instanceof Error && e.message === "not found") throw new LookupError("Couldn't find that problem on AtCoder.");
     throw e;
   }
   // Difficulty: optional, from AtCoder Problems' estimates.
@@ -150,7 +153,7 @@ async function codechef(code: string, contest: string | null): Promise<Partial<P
     }
     if (d) break;
   }
-  if (!d) throw new Error("Couldn't find that problem on CodeChef.");
+  if (!d) throw new LookupError("Couldn't find that problem on CodeChef.");
   const rating = Math.max(0, Math.round(Number(d.difficulty_rating) || 0));
   const tags = [...(d.user_tags ?? []), ...(d.computed_tags ?? [])]
     .map((t) => String(t).trim())
@@ -174,7 +177,7 @@ export async function GET(req: Request) {
             : await codechef(link.code, link.contest);
     return NextResponse.json({ ...data, url }, { headers: CACHE });
   } catch (e) {
-    const msg = e instanceof Error && !/^HTTP|fetch failed|aborted|timeout/i.test(e.message) ? e.message : null;
+    const msg = e instanceof LookupError ? e.message : null; // anything else is technical
     const site = PLATFORM_LABEL[link.platform];
     return fail(msg ?? `Couldn't reach ${site}. Fill in the details by hand, or try again.`, 502);
   }

@@ -7,7 +7,7 @@ import type { Highlight } from "./store";
 /** "3-5, 8" -> 1-based [start, end] ranges, clamped to the file. */
 export function parseLines(spec: string, max: number): [number, number][] {
   const out: [number, number][] = [];
-  for (const part of spec.split(/[,\s]+/).filter(Boolean)) {
+  for (const part of spec.replace(/\s*[-–—:]\s*/g, "-").split(/[,\s]+/).filter(Boolean)) {
     const m = /^(\d+)(?:\s*[-–:]\s*(\d+))?$/.exec(part);
     if (!m) continue;
     let a = Number(m[1]);
@@ -38,4 +38,9 @@ export function highlightInputs(highlights: Highlight[], dimOthers: boolean, lin
     dim: dimOthers ? marks.map((m) => !m) : undefined,
     notes: notes.length ? notes : undefined,
   };
+}
+
+/** The start of the code, for small previews. */
+export function firstLines(code: string, n: number): string {
+  return code.replace(/^\n+/, "").split("\n").slice(0, n).join("\n");
 }

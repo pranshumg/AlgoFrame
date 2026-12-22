@@ -313,10 +313,11 @@ export default function HeroWordmark() {
   }, []);
 
   return (
-    <div ref={wrapRef} className="flex w-full justify-center">
+    <div ref={wrapRef} className="flex aspect-[11/2] w-full justify-center">
+      {/* The wrapper keeps the word's space and the canvas starts flat, so nothing jumps when it appears. */}
       {/* pixelated: the bitmap is already 1:1 with screen pixels, and nearest-neighbour sampling
           stops Chrome from bleeding edge pixels into a hairline at the canvas border */}
-      <canvas ref={canvasRef} aria-hidden="true" className="block shrink-0" style={{ imageRendering: "pixelated" }} />
+      <canvas ref={canvasRef} aria-hidden="true" className="block shrink-0" style={{ imageRendering: "pixelated", height: 0 }} />
     </div>
   );
 }

@@ -5,18 +5,22 @@ import {
   drawGlyphs,
   drawMarks,
   drawWindow,
+  isLight,
   layout,
   placeGlyphs,
   type Layout,
   type RenderInput,
- clearAll } from "./render";
+  clearAll,
+} from "./render";
+import { frameById, hasBar, NO_INSET } from "./frames";
 
 const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 // ---------------------------------------------------------------- carousel
 
 export type Ratio = "square" | "portrait";
-export type Slide = { inp: RenderInput; L: Layout; from: number; to: number };
+/** `fit` scales and places the window on the slide (only phones need it). */
+export type Slide = { inp: RenderInput; L: Layout; from: number; to: number; fit: { k: number; x: number; y: number } };
 export type Deck = { slides: Slide[]; W: number; H: number };
 
 const SLIDE_W = 540; // CSS px; exported at 2x = 1080
@@ -32,10 +36,16 @@ export function buildDeck(inp: RenderInput, ratio: Ratio): Deck {
   // Slides are read on phones: keep text at 13–15px and wrap long lines instead of shrinking
   // everything to fit the longest one. Every slide uses the same size.
   const fontSize = Math.max(13, Math.min(15, inp.s.fontSize));
-  const s = { ...inp.s, width: W, autoFit: false, fontSize, padding: P, watermark: "" };
+  // Phones are taller than a slide: lay them out on their own, then scale the whole phone to fit.
+  const frame = frameById(inp.s.frame);
+  const phone = hasBar(inp.s) ? frame.phone : undefined;
+  const s = { ...inp.s, width: W, autoFit: false, fontSize, padding: phone ? 0 : P, watermark: "" };
   const full = layout({ ...inp, s, notes: undefined, problem: undefined });
   const chrome = full.H - full.rows.length * full.lineH; // padding, title bar, code margins
-  const perSlide = Math.max(4, Math.floor((H - FOOT - chrome) / full.lineH));
+  const phoneH = phone ? Math.round(phone.w * phone.ratio) : 0;
+  const ins = frame.inset ?? NO_INSET;
+  const room = phone ? phoneH - ins.t - ins.b - frame.headerH - 30 : H - FOOT - chrome;
+  const perSlide = Math.max(4, Math.floor(room / full.lineH));
 
   const rowsPerLine = new Map<number, number>();
   full.rows.forEach((r) => rowsPerLine.set(r.line, (rowsPerLine.get(r.line) ?? 0) + 1));
@@ -69,6 +79,7 @@ export function buildDeck(inp: RenderInput, ratio: Ratio): Deck {
       return [a, b] as [number, number];
     })
     .filter(([a, b]) => a < b);
+  if (!trimmed.length) trimmed.push([0, 1]); // no code yet: still show one slide
 
   const slides = trimmed.map(([from, to]) => {
     const part: RenderInput = {
@@ -81,25 +92,40 @@ export function buildDeck(inp: RenderInput, ratio: Ratio): Deck {
       notes: undefined,
       problem: undefined,
     };
-    return { inp: part, L: layout(part), from, to };
+    const L = layout(part);
+    if (!phone) return { inp: part, L, from, to, fit: { k: 1, x: 0, y: 0 } };
+    const top = 24;
+    const k = Math.min((H - FOOT - top) / L.H, (W - 40) / L.W);
+    return { inp: part, L, from, to, fit: { k, x: (W - L.W * k) / 2, y: top + (H - FOOT - top - L.H * k) / 2 } };
   });
   return { slides, W, H };
 }
 
 export function drawSlide(ctx: CanvasRenderingContext2D, deck: Deck, i: number, base: RenderInput, scale: number) {
   const { W, H } = deck;
-  const { inp, L } = deck.slides[i];
+  const { inp, L, fit } = deck.slides[i];
   const n = deck.slides.length;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   clearAll(ctx);
-  drawBackground(ctx, base, W, H);
+  // Slides are full pages, so "no background" uses the theme's own colour (a PDF would turn it black).
+  const bg = base.s.background;
+  const back = bg.kind === "none" ? base.hl.bg : bg.kind === "solid" ? bg.color : "";
+  const ink = back && isLight(back) ? "0,0,0" : "255,255,255"; // footer text that stays readable
+  if (bg.kind === "none") {
+    ctx.fillStyle = back;
+    ctx.fillRect(0, 0, W, H);
+  } else drawBackground(ctx, base, W, H);
+  ctx.save();
+  ctx.translate(fit.x, fit.y);
+  ctx.scale(fit.k, fit.k);
   drawWindow(ctx, inp, L.win);
   drawMarks(ctx, inp, L);
   drawGlyphs(ctx, placeGlyphs(inp, L), inp.fontStack);
+  ctx.restore();
 
   // Footer: counter on the left, "swipe" on the right (watermark on the last slide).
   const y = H - Math.max(22, FOOT / 2 + 2);
-  const left = Math.max(L.win.x, 20);
+  const left = Math.max(fit.x > 0 ? 0 : L.win.x, 20);
   const right = W - left;
   const counter = `${i + 1} / ${n}`;
   ctx.font = `700 12px "JetBrains Mono Variable", ui-monospace, monospace`;
@@ -118,13 +144,13 @@ export function drawSlide(ctx: CanvasRenderingContext2D, deck: Deck, i: number, 
   if (tail) {
     ctx.font = `600 12.5px ${UI_FONT}`;
     ctx.textAlign = "right";
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillStyle = `rgba(${ink},0.9)`;
     ctx.fillText(tail, right, y + 0.5);
   }
   if (wm && i < n - 1) {
     ctx.font = `500 12px ${UI_FONT}`;
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillStyle = `rgba(${ink},0.7)`;
     ctx.fillText(wm, W / 2, y + 0.5);
   }
 }

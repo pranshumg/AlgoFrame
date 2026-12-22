@@ -238,7 +238,8 @@ export function loadPresets(): Preset[] {
   try {
     const raw = localStorage.getItem(PRESET_KEY);
     const list = raw ? (JSON.parse(raw) as Preset[]) : [];
-    return Array.isArray(list) ? list : [];
+    // Skip damaged entries instead of breaking the panel.
+    return Array.isArray(list) ? list.filter((p) => p && typeof p.name === "string" && p.style && typeof p.style === "object") : [];
   } catch {
     return [];
   }

@@ -12,7 +12,7 @@ export default function NotFound() {
         <Logo />
       </header>
       <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
-        <span className="pix rounded-[8px] border-[1.5px] border-[var(--wa)] px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--wa)]">
+        <span className="pix rounded-[8px] border-[1.5px] border-[var(--wa)] px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--wa-text,var(--wa))]">
           Wrong answer on test 404
         </span>
         <h1 className="display mt-6 text-[clamp(64px,16vw,150px)] leading-[0.9] tracking-[-0.04em]">

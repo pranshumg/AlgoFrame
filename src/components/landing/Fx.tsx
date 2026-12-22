@@ -30,7 +30,7 @@ export function Spotlight({ children, className = "" }: { children: ReactNode; c
 /** Counts up to `to` the first time it scrolls into view. */
 export function CountUp({ to, suffix = "", ms = 1400 }: { to: number; suffix?: string; ms?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [v, setV] = useState(0);
+  const [v, setV] = useState(to); // the real number, until the count starts
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -82,13 +82,14 @@ export function ScrollTrack({ steps }: { steps: { n: string; t: string; d: strin
     };
   }, []);
   return (
-    <ol ref={ref} className="relative mx-auto mt-12 grid max-w-[1000px] gap-6 md:grid-cols-3">
+    <div className="relative mx-auto mt-12 max-w-[1000px]">
       {/* the track (desktop: across, mobile: down) */}
       <span className="absolute left-[16.6%] right-[16.6%] top-[34px] hidden h-[3px] rounded-full bg-[var(--line-2)] md:block" />
       <span
         className="track-fill absolute left-[16.6%] top-[34px] hidden h-[3px] rounded-full md:block"
         style={{ width: `calc(${p} * 66.8%)` }}
       />
+      <ol ref={ref} className="relative grid gap-6 md:grid-cols-3">
       {steps.map((s, i) => {
         const on = p >= i / (steps.length - 1) - 0.02;
         return (
@@ -109,7 +110,8 @@ export function ScrollTrack({ steps }: { steps: { n: string; t: string; d: strin
           </li>
         );
       })}
-    </ol>
+      </ol>
+    </div>
   );
 }
 
@@ -213,7 +215,7 @@ export function VerdictStamp({ ms = 2200 }: { ms?: number }) {
           {v.word}
         </span>
       </span>
-      <span className="sr-only" aria-live="polite">
+      <span className="sr-only">
         {v.word}
       </span>
     </span>

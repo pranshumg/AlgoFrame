@@ -127,7 +127,7 @@ export default function CarouselDialog({
               <span className="font-mono text-[13px] font-normal text-[var(--muted)]">{px}</span>
             </h2>
           </div>
-          <div className="ml-auto w-[260px]">
+          <div className="order-3 w-full sm:order-2 sm:ml-auto sm:w-[260px]">
             <Segmented<Ratio>
               ariaLabel="Slide shape"
               value={ratio}
@@ -138,7 +138,7 @@ export default function CarouselDialog({
               ]}
             />
           </div>
-          <button type="button" className="btn btn-icon" onClick={onClose} disabled={!!busy} aria-label="Close">
+          <button type="button" className="btn btn-icon order-2 ml-auto sm:order-3 sm:ml-0" onClick={onClose} disabled={!!busy} aria-label="Close">
             ×
           </button>
         </div>

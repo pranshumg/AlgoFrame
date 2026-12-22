@@ -15,6 +15,7 @@ import { clearMeasureCache, renderToCanvas, type RenderInput } from "@/lib/rende
 import { drawAnimFrame, prepare, type Prepared } from "@/lib/animate";
 import { DEFAULTS, decodeSettings, encodeSettings, type Background, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
+import { firstLines } from "@/lib/annotate";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
 import { motionPaused } from "@/lib/motion";
 
@@ -66,7 +67,8 @@ export default function FrameGallery() {
   const bgKey = JSON.stringify(background);
   const src = useMemo(() => {
     if (sample === "yours" && base?.code) {
-      return { code: base.code, lang: base.lang ?? DEFAULTS.lang, filename: base.filename ?? "" };
+      // Cards are small: the first lines are enough to see the frame around your code.
+      return { code: firstLines(base.code, 14), lang: base.lang ?? DEFAULTS.lang, filename: base.filename ?? "" };
     }
     const k = sample === "yours" ? "cpp" : sample;
     return SAMPLES[k];
@@ -135,6 +137,7 @@ export default function FrameGallery() {
       ...DEFAULTS,
       ...(base ?? {}),
       frame: id,
+      showWindow: true, // as in the preview
       background: bgFor(FRAMES.find((f) => f.id === id)!.category),
     } as Settings)}`;
 
@@ -406,7 +409,7 @@ function Showcase({ thumbs, hrefFor }: { thumbs: Record<string, string>; hrefFor
             {String(i + 1).padStart(2, "0")} / {FRAMES.length}
           </span>
           <span className="display text-[19px] leading-none">{f.label}</span>
-          <span className="pix rounded-[5px] px-1.5 py-[3px] text-[9.5px] uppercase tracking-[0.06em]" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+          <span className="cat-pill pix rounded-[5px] px-1.5 py-[3px] text-[9.5px] uppercase tracking-[0.06em]" style={{ ["--c" as string]: color }}>
             {FRAME_CATEGORIES.find((c) => c.id === f.category)?.label}
           </span>
           <div className="ml-auto flex items-center gap-1.5">

@@ -10,8 +10,8 @@ import { ensureFont } from "@/lib/fonts";
 import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
 import { clearMeasureCache, drawBackground, drawForeground, drawFrame, layout, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
-import { Cancelled, exportGif, exportMp4, exportWebm, supportsMp4 } from "@/lib/exporters";
-import { decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
+import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
+import { DEFAULTS, decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
 import { motionPaused } from "@/lib/motion";
@@ -71,6 +71,14 @@ export default function Studio() {
     const fromLink = decodeSettings(window.location.hash);
     if (fromLink) useStore.getState().set(fromLink);
     setHydrated(true);
+    // Another share link pasted into this tab's address bar only changes the hash: load it too.
+    // (Our own URL updates use replaceState, which doesn't fire this event.)
+    const onHash = () => {
+      const next = decodeSettings(window.location.hash);
+      if (next) useStore.getState().set({ ...DEFAULTS, ...next });
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   // 2. Keep the URL in sync so the address bar is always a share link.
@@ -360,7 +368,13 @@ export default function Studio() {
 
   // ---------- export ----------
 
-  const baseName = (settings.filename.trim().replace(/\.[^.]+$/, "") || "algoframe").replace(/[^\w.-]+/g, "-");
+  // Letters and digits of any language are kept; anything else becomes a dash.
+  const baseName =
+    settings.filename
+      .trim()
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "-")
+      .replace(/^[-.]+|[-.]+$/g, "") || "algoframe";
 
   const usedScale = useRef<number>(scale);
   const pngBlob = useCallback(async (): Promise<Blob> => {
@@ -467,17 +481,22 @@ export default function Studio() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      const typing = (e.target as HTMLElement)?.closest("input, textarea, select");
-      if (mod && e.key.toLowerCase() === "s") {
+      const el = e.target instanceof Element ? e.target : null;
+      const typing = el?.closest("input, textarea, select");
+      // Someone moving around with the keyboard presses Space to use the focused button.
+      const onButton = el?.closest("button, a")?.matches(":focus-visible");
+      const blocked = carousel || !!exporting;
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
+        if (e.repeat || blocked) return; // holding the keys saves one file, not many
         if (animating) runExport("mp4");
-        else savePng();
+        else if (stillReady && !busy) savePng();
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "c" && !animating) {
         e.preventDefault();
-        copyImage();
-      } else if (e.key === " " && animating && !typing) {
+        if (!e.repeat && !blocked && stillReady) copyImage();
+      } else if (e.key === " " && animating && !typing && !onButton && !blocked) {
         e.preventDefault();
-        setPlaying((p) => !p);
+        if (!e.repeat) setPlaying((p) => !p);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -533,9 +552,10 @@ export default function Studio() {
     return ["#3ee68a", "#8f6dff"];
   })();
 
-  const exportK = frame ? safeScale(frame.W, frame.H, scale) : scale;
-  const exportW = frame ? Math.round(frame.W * exportK) : 0;
-  const exportH = frame ? Math.round(frame.H * exportK) : 0;
+  const exportK = !frame ? scale : animating ? videoScale(frame.W, frame.H, scale) : safeScale(frame.W, frame.H, scale);
+  const px = animating ? even : Math.round;
+  const exportW = frame ? px(frame.W * exportK) : 0;
+  const exportH = frame ? px(frame.H * exportK) : 0;
   const lineCount = editorValue.split("\n").length;
   const ready = animating ? !!prep : !!hl;
   const stillReady = !!input;
@@ -577,7 +597,7 @@ export default function Studio() {
             onPrimary={() => (animating ? runExport("mp4") : savePng())}
             items={
               animating
-                ? [{ label: "GIF (looping)", hint: "smaller, no sound", onClick: () => runExport("gif") }]
+                ? [{ label: "GIF (looping)", hint: "up to 1.5x size", onClick: () => runExport("gif") }]
                 : [
                     { label: "SVG", hint: "sharp at any size", onClick: saveSvg },
                     { label: "Copy image", hint: "Ctrl/Cmd + Shift + C", onClick: copyImage },
@@ -589,7 +609,7 @@ export default function Studio() {
       </header>
 
       {/* ---------- workspace ---------- */}
-      <div className="mx-auto grid w-full max-w-[1720px] gap-5 px-3 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(440px,1fr)] lg:items-start">
+      <main className="mx-auto grid w-full max-w-[1720px] gap-5 px-3 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(440px,1fr)] lg:items-start">
         {/* stage: stays in view while you scroll through the code and settings */}
         <section
           ref={stageBox}
@@ -772,6 +792,7 @@ export default function Studio() {
             onChange={setEditor}
             hl={animating ? (hls?.[0] ?? hl) : hl}
             onCursor={(line, col) => setCursor({ line, col })}
+            onTooLong={() => notify("Only the first 20,000 characters were kept", false)}
           />
 
           {/* status bar */}
@@ -795,7 +816,7 @@ export default function Studio() {
         {/* settings */}
         <Controls notify={notify} />
         </div>
-      </div>
+      </main>
 
       {carousel && input && (
         <CarouselDialog input={input} baseName={baseName} onClose={() => setCarousel(false)} notify={notify} />
@@ -935,11 +956,13 @@ function CodeEditor({
   onChange,
   hl,
   onCursor,
+  onTooLong,
 }: {
   value: string;
   onChange: (v: string) => void;
   hl: Highlighted | null;
   onCursor?: (line: number, col: number) => void;
+  onTooLong?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -950,14 +973,44 @@ function CodeEditor({
   const fg = hl?.fg ?? "#c0caf5";
   const bg = hl?.bg ?? "#110f17";
 
+  /** Replace part of the text the way typing does, so Ctrl+Z can undo it. */
+  const replaceRange = (t: HTMLTextAreaElement, from: number, to: number, text: string) => {
+    t.setSelectionRange(from, to);
+    if (from === to && !text) return;
+    if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
+      t.setRangeText(text, from, to, "end");
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+
+  // Tab indents (every selected line, if there's a selection); Shift+Tab takes the indent away.
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
-    const { selectionStart: a, selectionEnd: b } = e.currentTarget;
-    onChange(value.slice(0, a) + "    " + value.slice(b));
-    requestAnimationFrame(() => {
-      if (ref.current) ref.current.selectionStart = ref.current.selectionEnd = a + 4;
-    });
+    const t = e.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value: v } = t;
+    if (!e.shiftKey && a === b) return replaceRange(t, a, b, "    ");
+    const from = v.lastIndexOf("\n", a - 1) + 1;
+    // A selection ending at the very start of a line doesn't include that line.
+    const last = b > a && v[b - 1] === "\n" ? b - 1 : b;
+    const nl = v.indexOf("\n", last);
+    const to = nl < 0 ? v.length : nl;
+    const old = v.slice(from, to).split("\n");
+    const next = old.map((l) => (e.shiftKey ? l.replace(/^ {1,4}/, "") : l ? "    " + l : l));
+    if (next.join("\n") === old.join("\n")) return;
+    replaceRange(t, from, to, next.join("\n"));
+    const first = next[0].length - old[0].length;
+    const all = next.join("\n").length - (to - from);
+    t.setSelectionRange(Math.max(from, a + first), Math.max(from, b + all));
+  };
+
+  // Pasted tabs become 4 spaces, as in the image.
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const text = e.clipboardData.getData("text/plain");
+    if (!text.includes("\t")) return;
+    e.preventDefault();
+    const t = e.currentTarget;
+    replaceRange(t, t.selectionStart, t.selectionEnd, text.replace(/\r\n?/g, "\n").replace(/\t/g, "    "));
   };
   const trackCursor = () => {
     const t = ref.current;
@@ -990,7 +1043,7 @@ function CodeEditor({
         <pre
           ref={paintRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-0 m-0 min-w-full px-4 py-4 font-mono text-[12.5px] leading-[21px]"
+          className="pointer-events-none absolute left-0 top-0 m-0 min-w-full px-4 py-4 editor-text font-mono text-[12.5px] leading-[21px]"
           style={{ color: fg }}
         >
           <span
@@ -1034,10 +1087,12 @@ function CodeEditor({
                 if (ref.current) ref.current.selectionStart = ref.current.selectionEnd = caret;
               });
             }
+            if (v.length > 20000) onTooLong?.();
             onChange(v.slice(0, 20000));
             trackCursor();
           }}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           onKeyUp={trackCursor}
           onClick={trackCursor}
           onSelect={trackCursor}
@@ -1052,7 +1107,7 @@ function CodeEditor({
           wrap="off"
           aria-label="Code"
           placeholder="Paste your solution here…"
-          className="editor-input scroll-thin relative h-full w-full resize-none bg-transparent px-4 py-4 font-mono text-[12.5px] leading-[21px] text-transparent caret-[var(--ac)] outline-none"
+          className="editor-input editor-text scroll-thin relative h-full w-full resize-none bg-transparent px-4 py-4 font-mono text-[12.5px] leading-[21px] text-transparent caret-[var(--ac)] outline-none"
           style={{ ["--ph" as string]: `color-mix(in srgb, ${fg} 40%, transparent)` }}
         />
       </div>

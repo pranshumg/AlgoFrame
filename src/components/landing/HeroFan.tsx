@@ -215,7 +215,7 @@ const TOASTS = [
   { icon: "✓", color: "#3ee68a", title: "Accepted", sub: "binary_search.cpp · 46 ms", pos: "left-[24%] top-[4%]" },
   { icon: "↓", color: "#59c9ff", title: "Exported PNG", sub: "2400 × 1500 · 4x", pos: "right-[1%] top-[2%]" },
   { icon: "▶", color: "#8f6dff", title: "MP4 ready", sub: "Desert dunes · loops forever", pos: "right-[3%] top-[52%]" },
-  { icon: "📱", color: "#ff9a3c", title: "Story size", sub: "iPhone · 9:16", pos: "left-[3%] top-[62%]" },
+  { icon: "📱", color: "#ff9a3c", title: "Story size", sub: "iPhone · 9:16", pos: "left-[3%] top-[22%]" },
 ];
 
 function HeroToasts() {

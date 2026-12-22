@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PLATFORM_LABEL, PLATFORMS, atcoderCode, cardColor, lookupProblem, parseProblemUrl, ratingLabel, type ProblemCard } from "@/lib/problem";
 
 const CODE_HINT: Record<ProblemCard["platform"], string> = { cf: "1843D", lc: "#", ac: "ABC300 A", cc: "FLOW001", other: "A1" };
@@ -163,7 +163,9 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
           />
         </div>
         <Toggle label="Auto-fit text to width" checked={s.autoFit} onChange={(autoFit) => s.set({ autoFit })} />
-        <Toggle label="Window controls" checked={s.showWindow} onChange={(showWindow) => s.set({ showWindow })} />
+        {!frameById(s.frame).alwaysBar && (
+          <Toggle label="Window controls" checked={s.showWindow} onChange={(showWindow) => s.set({ showWindow })} />
+        )}
         <Toggle label="Line numbers" checked={s.lineNumbers} onChange={(lineNumbers) => s.set({ lineNumbers })} />
       </Section>
 
@@ -257,7 +259,7 @@ function FrameSection() {
 
       {frame.phone && (
         <p className="rounded-[10px] border border-[var(--line-2)] bg-[var(--panel-2)] px-3 py-2 text-[12px] leading-snug text-[var(--muted)]">
-          📱 Phone frames make a tall 9:16 image for stories and reels. The font shrinks to fit the screen; move the
+          📱 Phone frames make a tall 9:16 image for stories and reels. The font adjusts to fit the screen; move the
           Size slider to choose it yourself (long lines then wrap). Short snippets look best.
         </p>
       )}
@@ -344,7 +346,8 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
     const hit = thumbCache.get(key);
     if (hit) return setSrc(hit);
     let cancelled = false;
-    (async () => {
+    // A short wait, so dragging a slider or the colour picker doesn't redraw every tile each step.
+    const wait = setTimeout(async () => {
       if (await ensureFont(s.font)) clearMeasureCache();
       const hl = await highlight(FRAME_SAMPLE, "cpp", s.theme);
       if (cancelled) return;
@@ -373,11 +376,13 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
         1.5,
       );
       const url = canvas.toDataURL("image/png");
+      if (thumbCache.size > 200) thumbCache.clear();
       thumbCache.set(key, url);
       if (!cancelled) setSrc(url);
-    })();
+    }, 120);
     return () => {
       cancelled = true;
+      clearTimeout(wait);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -444,19 +449,25 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
   }, [tagsKey]);
   useEffect(() => setLink(p.url), [p.url]);
 
+  const lookup = useRef(0); // only the latest lookup may change the card
   const look = async (url: string) => {
     if (!parseProblemUrl(url)) {
       setStatus({ kind: "error", msg: "That doesn't look like a Codeforces, LeetCode, AtCoder or CodeChef problem link." });
       return;
     }
     setStatus({ kind: "loading" });
+    const id = ++lookup.current;
     try {
       const data = await lookupProblem(url);
+      if (id !== lookup.current) return;
       set({ ...data, url, enabled: true });
       setStatus({ kind: "idle" });
       notify(`Found ${data.code ? data.code + " · " : ""}${data.name ?? "problem"}`);
     } catch (e) {
+      if (id !== lookup.current) return;
       const parsed = parseProblemUrl(url);
+      // A different problem: don't leave the previous one's name, rating and tags on the card.
+      if (useStore.getState().problem.url !== url) set({ code: "", name: "", rating: 0, difficulty: "", tags: [] });
       // Fill what we can from the link itself so the card is still useful.
       if (parsed?.platform === "cf") set({ url, platform: "cf", code: `${parsed.contestId}${parsed.index}`, enabled: true });
       if (parsed?.platform === "lc") set({ url, platform: "lc", enabled: true });
@@ -532,9 +543,9 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
             className="field text-[13px] font-semibold"
           />
           {p.platform === "lc" ? (
-            <Segmented
+            <Segmented<ProblemCard["difficulty"]>
               ariaLabel="Difficulty"
-              value={p.difficulty || "Medium"}
+              value={p.difficulty}
               onChange={(difficulty) => set({ difficulty })}
               options={[
                 { value: "Easy", label: "Easy" },

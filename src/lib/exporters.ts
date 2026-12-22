@@ -16,7 +16,8 @@ export class Cancelled extends Error {
   }
 }
 
-const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+/** Video sizes must be even numbers. */
+export const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
 function frameCanvas(P: Prepared, scale: number) {
   scale = safeScale(P.W, P.H, scale);
@@ -49,13 +50,18 @@ async function pickCodec(width: number, height: number, fps: number): Promise<st
   return null;
 }
 
+/** The scale a video is really exported at: H.264 tops out around 4096 px wide in most browsers. */
+export function videoScale(W: number, H: number, scale: number) {
+  if (!supportsMp4()) return safeScale(W, H, Math.min(scale, 2)); // WebM
+  let s = scale;
+  while (s > 1 && (W * s > 4096 || H * s > 2304)) s -= 0.5;
+  return safeScale(W, H, s);
+}
+
 /** Encode the animation as an H.264 MP4. */
 export async function exportMp4(P: Prepared, scale: number, fps: number, onProgress: Progress, signal: AbortSignal): Promise<Blob> {
   const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
-  let s = scale;
-  // H.264 tops out around 4096 px wide in most browsers.
-  while (s > 1 && (P.W * s > 4096 || P.H * s > 2304)) s -= 0.5;
-  const { c, ctx, sx, sy } = frameCanvas(P, s);
+  const { c, ctx, sx, sy } = frameCanvas(P, videoScale(P.W, P.H, scale));
   const codec = await pickCodec(c.width, c.height, fps);
   if (!codec) throw new Error("This browser can't encode H.264 video at this size. Try 1x, or export a GIF.");
 

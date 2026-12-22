@@ -48,6 +48,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `try{var t=localStorage.getItem("af-theme");if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
           }}
         />
+        {/* without scripts nothing can scroll into view, so show everything */}
+        <noscript>
+          <style>{`.reveal{opacity:1!important;transform:none!important;filter:none!important}`}</style>
+        </noscript>
         {/* Vercel Web Analytics: page views only, no cookies. Added only to builds on Vercel,
             so local runs don't request a script that doesn't exist there. */}
         {process.env.VERCEL === "1" && (

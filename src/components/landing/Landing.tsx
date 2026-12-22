@@ -23,6 +23,7 @@ export default function Landing() {
   return (
     <div className="relative overflow-x-clip">
       <Nav />
+      <main>
       <Hero />
       <Marquee />
       <FramesSection />
@@ -30,6 +31,7 @@ export default function Landing() {
       <FeatureReel />
       <HowItWorks />
       <FinalCta />
+      </main>
       <Footer />
     </div>
   );
@@ -106,13 +108,14 @@ function Hero() {
           <HeroWordmark />
         </div>
 
-        <Reveal delay={500}>
-          <p className="display mt-7 text-[28px] sm:text-[42px]">
-            Make your code look <VerdictStamp />
+        <Reveal now delay={80}>
+          <p className="display mt-7 text-[28px] max-sm:leading-[1.4] sm:text-[42px]">
+            Make your code look <br className="sm:hidden" />
+            <VerdictStamp />
           </p>
         </Reveal>
 
-        <Reveal delay={620}>
+        <Reveal now delay={160}>
           <p className="mx-auto mt-5 max-w-[40rem] text-[18px] leading-relaxed text-[var(--muted)]">
             Crisp images and videos of your solutions, ready for{" "}
             <RotatingWord
@@ -123,7 +126,7 @@ function Hero() {
           </p>
         </Reveal>
 
-        <Reveal delay={860}>
+        <Reveal now delay={240}>
           <dl className="hero-stats mt-8 grid grid-cols-2 justify-items-center gap-x-8 gap-y-2.5 text-[13.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
             {[
               { n: FRAMES.length, l: "frames" },
@@ -132,8 +135,8 @@ function Hero() {
               { n: 4, l: "export", s: "x" },
             ].map((x, i) => (
               <div key={x.l} className="flex items-center gap-2">
-                {i > 0 && <span className="mr-4 hidden h-1 w-1 rounded-full bg-[var(--line-2)] sm:block" />}
-                <dt className="font-mono font-bold text-[var(--text)]">
+                <dt className="flex items-center font-mono font-bold text-[var(--text)]">
+                  {i > 0 && <span className="mr-6 hidden h-1 w-1 rounded-full bg-[var(--line-2)] sm:block" />}
                   <CountUp to={x.n} suffix={x.s ?? ""} />
                 </dt>
                 <dd>{x.l}</dd>
@@ -144,7 +147,7 @@ function Hero() {
       </div>
 
       {/* product shot */}
-      <Reveal delay={250} className="relative z-10 mt-14 px-5 sm:mt-16">
+      <Reveal now delay={200} className="relative z-10 mt-14 px-5 sm:mt-16">
         <HeroFan />
       </Reveal>
     </section>

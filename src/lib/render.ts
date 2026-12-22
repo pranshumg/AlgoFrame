@@ -6,7 +6,7 @@ import type { Highlighted, Token } from "./highlight";
 import type { Settings } from "./store";
 import { GRADIENTS } from "./options";
 import { PLATFORM_LABEL, cardColor, ratingLabel, type ProblemCard } from "./problem";
-import { applyGlass, frameById, opsToSVG, paintOps, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
+import { applyGlass, frameById, hasBar, opsToSVG, paintOps, shadowScale, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
 
 export type RenderInput = {
   hl: Highlighted;
@@ -106,7 +106,7 @@ function frameFor(inp: RenderInput): { def: FrameDef; ctx: FrameCtx } {
     ctx: {
       hl: inp.hl,
       title: inp.s.filename.trim(),
-      bar: inp.s.showWindow,
+      bar: hasBar(inp.s),
       hasBg: inp.s.background.kind !== "none",
       measure: (t, size, weight, mono, pixel) => measureUI(t, size, weight, mono, pixel, inp.fontStack),
     },
@@ -192,10 +192,10 @@ export function layout(inp: RenderInput): Layout {
   const { hl, s, fontStack } = inp;
   const P = s.background.kind === "none" ? 0 : s.padding;
   const frame = frameById(s.frame);
-  const headerH = s.showWindow ? frame.headerH : 0;
+  const headerH = hasBar(s) ? frame.headerH : 0;
   const ins = frame.inset ?? NO_INSET;
   const insX = ins.l + ins.r;
-  let codeTop = s.showWindow ? 4 : 22;
+  let codeTop = hasBar(s) ? 4 : 22;
   let codeBottom = 22;
 
   const lines = hl.lines.length ? hl.lines : [[]];
@@ -207,17 +207,26 @@ export function layout(inp: RenderInput): Layout {
 
   let winW: number;
   let avail: number;
-  const phone = s.showWindow ? frame.phone : undefined;
+  const phone = hasBar(s) ? frame.phone : undefined;
+  const padX = phone ? 15 : PADX; // phones are narrow: slimmer side margins leave more room for code
   if (phone) {
     // Phones: fixed width. With Auto-fit on, shrink the font (a little further than usual) so
     // lines fit; with it off, keep your font size and wrap long lines instead.
     winW = phone.w;
-    const a0 = () => winW - insX - 2 * PADX - gutterAt(fs);
+    const a0 = () => winW - insX - 2 * padX - gutterAt(fs);
     if (s.autoFit) {
       for (let i = 0; i < 3; i++) {
         const m = maxAt(fs);
         if (m <= a0()) break;
         fs = Math.max(PHONE_MIN_FONT, Math.floor(((fs * a0()) / m) * 2) / 2);
+      }
+      // Short code: enlarge it (up to 1.5x your font size) while it still fits the screen.
+      const room = winW * phone.ratio - ins.t - ins.b - headerH - 60;
+      while (fs + 0.5 <= s.fontSize * 1.5) {
+        const next = fs + 0.5;
+        if (maxAt(next) > winW - insX - 2 * padX - gutterAt(next)) break;
+        if (lines.length * Math.round(next * 1.65) > room) break;
+        fs = next;
       }
     }
     avail = a0();
@@ -260,16 +269,22 @@ export function layout(inp: RenderInput): Layout {
   // With little padding there's no room outside the window, so the watermark goes inside it.
   const wmInside = hasWatermark && P < 32;
   // Some frames fill their whole title bar; a top watermark moves to the bottom there.
-  if (wmInside && s.showWindow && frame.barBusy && pos[0] === "t") pos = ("b" + pos[1]) as typeof pos;
+  if (wmInside && hasBar(s) && frame.barBusy && pos[0] === "t") pos = ("b" + pos[1]) as typeof pos;
   const wmTop = pos[0] === "t";
   if (wmInside) {
     if (!wmTop) codeBottom += 16;
-    else if (!s.showWindow) codeTop += 16; // with window controls it sits in the title bar instead
+    else if (!hasBar(s)) codeTop += 16; // with window controls it sits in the title bar instead
   }
 
   const lineH = Math.round(fs * 1.65);
   let winH = ins.t + headerH + codeTop + rows.length * lineH + codeBottom + ins.b;
-  if (phone) winH = Math.max(winH, Math.round(winW * phone.ratio)); // a real phone shape; code sits at the top
+  let drop = 0;
+  if (phone) {
+    // A real phone shape. Code that doesn't fill the screen sits a little above its middle.
+    const tall = Math.max(winH, Math.round(winW * phone.ratio));
+    drop = Math.floor((tall - winH) * 0.42);
+    winH = tall;
+  }
   const hasNotes = !!inp.notes?.length;
   let W = winW + 2 * P + (hasNotes ? NOTE_GAP + NOTE_W : 0);
   let H = winH + 2 * P;
@@ -293,7 +308,7 @@ export function layout(inp: RenderInput): Layout {
     win.y += cardH + CARD_GAP;
     H += cardH + CARD_GAP;
   }
-  const codeY0 = win.y + ins.t + headerH + codeTop;
+  const codeY0 = win.y + ins.t + headerH + codeTop + drop;
   const inner = { x: win.x + ins.l, y: win.y + ins.t, w: win.w - insX, h: win.h - ins.t - ins.b };
   const notes = hasNotes ? placeNotes(inp.notes!, rows, win, codeY0, lineH) : [];
   if (notes.length) H = Math.max(H, Math.ceil(notes[notes.length - 1].y + notes[notes.length - 1].h) + Math.max(P, 16));
@@ -303,7 +318,7 @@ export function layout(inp: RenderInput): Layout {
   if (hasWatermark) {
     let h = pos[1] as "l" | "c" | "r";
     // In the title bar, keep clear of the filename and of the window's own controls.
-    if (wmInside && wmTop && s.showWindow) {
+    if (wmInside && wmTop && hasBar(s)) {
       const titled = !!s.filename.trim() || frame.id === "tab";
       if (titled && ((h === "c" && frame.titleAlign === "center") || (h === "l" && frame.titleAlign === "left"))) h = "r";
       if (h === "r" && frame.rightW > 0) h = titled && frame.titleAlign === "center" ? "l" : "c";
@@ -312,7 +327,7 @@ export function layout(inp: RenderInput): Layout {
     let x: number;
     let y: number;
     if (wmInside) {
-      const inBar = wmTop && s.showWindow;
+      const inBar = wmTop && hasBar(s);
       const left = inBar ? inner.x + Math.max(PADX, frame.leftW) : inner.x + PADX; // clear of the window dots
       x = h === "l" ? left : h === "c" ? inner.x + inner.w / 2 : inner.x + inner.w - PADX;
       y = wmTop ? (inBar ? inner.y + headerH / 2 : inner.y + 16) : inner.y + inner.h - 14;
@@ -333,7 +348,7 @@ export function layout(inp: RenderInput): Layout {
     win,
     inner,
     headerH,
-    codeX: inner.x + PADX + gutter,
+    codeX: inner.x + padX + gutter,
     codeY: codeY0,
     rows,
     watermark,
@@ -372,8 +387,8 @@ export function drawProblemCard(ctx: CanvasRenderingContext2D, inp: RenderInput,
   ctx.save();
   if (inp.s.background.kind !== "none") {
     ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 12;
+    ctx.shadowBlur = 36 * shadowScale(ctx);
+    ctx.shadowOffsetY = 12 * shadowScale(ctx);
   }
   ctx.beginPath();
   ctx.roundRect(r.x, r.y, r.w, r.h, frameById(inp.s.frame).radius);
@@ -507,13 +522,15 @@ function placeNotes(notes: Note[], rows: Row[], win: Layout["win"], codeY: numbe
 // ---------- shared colour helpers ----------
 
 function withAlpha(hex: string, a: number): string {
+  hex = hex.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");
   const m = /^#?([0-9a-f]{6})/i.exec(hex);
   if (!m) return hex;
   const n = parseInt(m[1], 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
-function isLight(hex: string): boolean {
+export function isLight(hex: string): boolean {
+  hex = hex.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])[0-9a-f]?$/i, "#$1$1$2$2$3$3"); // #fff -> #ffffff
   const m = /^#?([0-9a-f]{6})/i.exec(hex);
   if (!m) return false;
   const n = parseInt(m[1], 16);
@@ -676,8 +693,8 @@ export function drawNotes(ctx: CanvasRenderingContext2D, inp: RenderInput, L: La
 
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
+    ctx.shadowBlur = 24 * shadowScale(ctx);
+    ctx.shadowOffsetY = 8 * shadowScale(ctx);
     ctx.beginPath();
     ctx.roundRect(n.x, n.y, n.w, n.h, 10);
     ctx.fillStyle = inp.hl.bg;
@@ -716,8 +733,8 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, inp: RenderInput, w
   ctx.globalAlpha = a;
   // pill
   ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 4;
+  ctx.shadowBlur = 14 * shadowScale(ctx);
+  ctx.shadowOffsetY = 4 * shadowScale(ctx);
   ctx.beginPath();
   ctx.roundRect(b.x, b.y, b.w, b.h, b.r);
   ctx.fillStyle = "rgba(14,12,22,0.66)";
@@ -772,8 +789,14 @@ export function clearAll(ctx: CanvasRenderingContext2D) {
 // at a lower scale instead.
 const MAX_SIDE = 16384;
 const MAX_AREA = 120_000_000;
+const IOS_AREA = 16_777_216; // iPhones and iPads allow 4096 × 4096 pixels at most
+/** iPads call themselves Macs, but Macs have no touch screen. */
+const isIOS = () =>
+  typeof navigator !== "undefined" &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 export function safeScale(W: number, H: number, scale: number) {
-  return Math.min(scale, MAX_SIDE / W, MAX_SIDE / H, Math.sqrt(MAX_AREA / (W * H)));
+  const area = isIOS() ? IOS_AREA - 20_000 : MAX_AREA; // a little spare, since sizes are rounded
+  return Math.min(scale, MAX_SIDE / W, MAX_SIDE / H, Math.sqrt(area / (W * H)));
 }
 
 export function renderToCanvas(inp: RenderInput, scale: number, canvas?: HTMLCanvasElement) {
@@ -818,7 +841,7 @@ export function renderToSVG(inp: RenderInput): string {
 
   if (b.kind !== "none") {
     defs.push(
-      `<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000" flood-opacity="0.35"/></filter>`,
+      `<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000" flood-opacity="0.32"/></filter>`,
     );
   }
   if (L.card && inp.problem) parts.push(problemCardSVG(inp, L.card, b.kind !== "none"));
@@ -889,7 +912,7 @@ export function renderToSVG(inp: RenderInput): string {
     parts.push(
       `<path d="M${right + 4} ${n.anchorY} C${mid} ${n.anchorY} ${mid} ${cy} ${n.x} ${cy}" fill="none" stroke="${n.color}" stroke-width="1.5"/>`,
       `<circle cx="${right + 4}" cy="${n.anchorY}" r="3.5" fill="${n.color}"/>`,
-      `<rect x="${n.x + 0.75}" y="${n.y + 0.75}" width="${n.w - 1.5}" height="${n.h - 1.5}" rx="10" fill="${hl.bg}" stroke="${n.color}" stroke-width="1.5"/>`,
+      `<rect x="${n.x + 0.75}" y="${n.y + 0.75}" width="${n.w - 1.5}" height="${n.h - 1.5}" rx="10" fill="${hl.bg}" stroke="${n.color}" stroke-width="1.5" filter="url(#nsh)"/>`,
       `<rect x="${n.x + 12}" y="${n.y + 11}" width="3" height="${n.h - 22}" fill="${n.color}"/>`,
       ...n.lines.map(
         (line, i) =>
@@ -897,6 +920,11 @@ export function renderToSVG(inp: RenderInput): string {
       ),
     );
   }
+
+  if (L.notes.length)
+    defs.push(
+      `<filter id="nsh" x="-20%" y="-50%" width="140%" height="220%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/></filter>`,
+    );
 
   if (L.watermark) {
     const text = esc(s.watermark.trim());
@@ -911,7 +939,7 @@ export function renderToSVG(inp: RenderInput): string {
       const a = Math.min(1, Math.max(0.1, inp.s.watermarkOpacity ?? 0.8));
       const cy = b.y + b.h / 2;
       defs.push(
-        `<filter id="wmsh" x="-20%" y="-50%" width="140%" height="220%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/></filter>`,
+        `<filter id="wmsh" x="-20%" y="-50%" width="140%" height="220%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#000" flood-opacity="0.35"/></filter>`,
       );
       parts.push(
         `<g opacity="${a}">` +

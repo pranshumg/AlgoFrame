@@ -13,6 +13,7 @@ import { ensureFont } from "@/lib/fonts";
 import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, drawFrame, type RenderInput, clearAll } from "@/lib/render";
 import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
+import { firstLines } from "@/lib/annotate";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
 import { motionPaused } from "@/lib/motion";
 
@@ -123,6 +124,7 @@ export default function SceneGallery() {
   const [sel, setSel] = useState<SceneId>(SCENES[0].id);
   const [hl, setHl] = useState<Highlighted | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [ratio, setRatio] = useState(0.6); // height ÷ width of the stage picture
 
   // Coming from the studio: its settings ride along in the link.
   useEffect(() => {
@@ -136,7 +138,7 @@ export default function SceneGallery() {
   const font = base?.font ?? DEFAULTS.font;
   const theme = base?.theme ?? DEFAULTS.theme;
   const src = base?.code?.trim()
-    ? { code: base.code, lang: base.lang ?? DEFAULTS.lang, filename: base.filename ?? "" }
+    ? { code: firstLines(base.code, 18), lang: base.lang ?? DEFAULTS.lang, filename: base.filename ?? "" }
     : SAMPLE;
 
   useEffect(() => {
@@ -185,6 +187,7 @@ export default function SceneGallery() {
     if (!input || !canvas.current) return;
     const c = canvas.current;
     const L = layout(input);
+    setRatio(L.H / L.W);
     const dpr = Math.min(2, window.devicePixelRatio || 1) * 1.25;
     c.width = Math.round(L.W * dpr);
     c.height = Math.round(L.H * dpr);
@@ -239,6 +242,7 @@ export default function SceneGallery() {
     <div className="relative overflow-x-clip">
       <Nav active="scenes" />
 
+      <main>
       <Theatre sel={sel} onSelect={setSel} hrefFor={hrefFor} />
 
       {/* your code over the scene */}
@@ -258,7 +262,7 @@ export default function SceneGallery() {
             </p>
           </div>
 
-          <div className="scene-stage force-dark relative mx-auto mt-12 max-w-[920px]">
+          <div className="scene-stage force-dark relative mx-auto mt-12" style={{ maxWidth: Math.min(920, 780 / ratio) }}>
             <div className="deck rounded-[24px]">
               <div className="overflow-hidden rounded-[23px] bg-[var(--ink)]">
                 <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={`${label(sel)} scene behind your code`} />
@@ -270,6 +274,7 @@ export default function SceneGallery() {
           </div>
         </div>
       </section>
+      </main>
 
       <Footer />
     </div>
@@ -389,6 +394,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // browser shortcuts, like Alt+← for Back
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const i = SCENES.findIndex((x) => x.id === sel);
       origin.current = { x: e.key === "ArrowRight" ? 100 : 0, y: 50 };

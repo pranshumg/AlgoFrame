@@ -47,6 +47,8 @@ type Grad = { x1: number; y1: number; x2: number; y2: number; stops: [number, st
 type ShapeStyle = {
   fill?: string;
   fillOpacity?: number;
+  /** Gradient fill. `fill` is still needed: it casts the shadow and is the fallback colour. */
+  fillGrad?: Grad;
   stroke?: string;
   strokeGrad?: Grad;
   sw?: number;
@@ -126,6 +128,8 @@ export type FrameDef = {
   fixedGlass?: number;
   /** Devices: the glass effect goes on the screen only; the case stays solid. */
   glassScreen?: boolean;
+  /** The top area is part of the shape (a phone, a folder's tab), so "Window controls" can't remove it. */
+  alwaysBar?: boolean;
   /** Phones: a fixed body width, a tall screen (height = width × ratio) and a 9:16 canvas. */
   phone?: { w: number; ratio: number };
   rightW: number;
@@ -146,6 +150,19 @@ function fit(c: FrameCtx, text: string, size: number, weight: number, maxW: numb
   let t = text;
   while (t.length > 1 && c.measure(t + "…", size, weight, mono, pixel) > maxW) t = t.slice(0, -1);
   return t + "…";
+}
+
+/** A faint reflection across a screen: one soft diagonal band, light enough to keep code readable. */
+function sheen(x: number, y: number, w: number, h: number, r: number): Op[] {
+  const a = w * 0.52, b = w * 0.3; // where the band ends along the top and the bottom edge
+  return [
+    {
+      t: "path",
+      d: `M${x + r},${y}H${x + a}L${x + b},${y + h}H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`,
+      fill: "#ffffff",
+      fillGrad: { x1: x, y1: y, x2: x, y2: y + h, stops: [[0, "rgba(255,255,255,0.05)"], [0.85, "rgba(255,255,255,0)"], [1, "rgba(255,255,255,0)"]] },
+    },
+  ];
 }
 
 const ALL_FRAMES: FrameDef[] = [
@@ -653,9 +670,10 @@ const ALL_FRAMES: FrameDef[] = [
       const o: Op[] = [
         { t: "path", d, fill: c.hl.bg, role: "body", shadow: c.hasBg ? { dx: 0, dy: 16, blur: 40, color: "#000", opacity: 0.35 } : undefined },
         { t: "path", d, stroke: amber, sw: 1.5, strokeOpacity: 0.55 },
-        { t: "line", x1: x + n + 8, y1: ny, x2: x + w - n - 8, y2: ny, stroke: amber, sw: 2, opacity: 0.55, dash: [2, 6], round: true },
       ];
       if (c.bar) {
+        // the tear line sits under the title; without one it would run through the code
+        o.push({ t: "line", x1: x + n + 8, y1: ny, x2: x + w - n - 8, y2: ny, stroke: amber, sw: 2, opacity: 0.55, dash: [2, 6], round: true });
         o.push({ t: "text", x: x + 22, y: y + 25, text: "ADMIT ONE", size: 12, weight: 400, pixel: true, fill: amber, align: "left" });
         o.push({
           t: "text", x: x + w - 22, y: y + 25, text: fit(c, c.title || "main", 12.5, 600, w - 180, true), size: 12.5, weight: 600,
@@ -744,6 +762,7 @@ const ALL_FRAMES: FrameDef[] = [
   {
     // A file folder: the filename sits on the folder's tab.
     id: "folder",
+    alwaysBar: true,
     label: "Folder",
     blurb: "A file folder with your filename on the tab.",
     category: "clean",
@@ -859,7 +878,13 @@ const ALL_FRAMES: FrameDef[] = [
           t: "rect", x, y, w, h, r: 18, fill: c.hl.bg, role: "body",
           shadow: c.hasBg ? { dx: 0, dy: 24, blur: 60, color: "#000", opacity: 0.3 } : undefined,
         },
-        { t: "line", x1: x + 22, y1: y + 1, x2: x + w - 22, y2: y + 1, stroke: "#ffffff", sw: 1, opacity: 0.5 },
+        // light catching the top edge: follows both corners and fades down the sides
+        {
+          t: "path",
+          d: `M${x + 1},${y + 52}V${y + 18}A17,17 0 0 1 ${x + 18},${y + 1}H${x + w - 18}A17,17 0 0 1 ${x + w - 1},${y + 18}V${y + 52}`,
+          strokeGrad: { x1: x, y1: y, x2: x, y2: y + 52, stops: [[0, "rgba(255,255,255,0.7)"], [0.35, "rgba(255,255,255,0.28)"], [1, "rgba(255,255,255,0)"]] },
+          sw: 1.25,
+        },
       ];
       if (c.bar) {
         [0.6, 0.42, 0.26].forEach((a, i) =>
@@ -875,13 +900,13 @@ const ALL_FRAMES: FrameDef[] = [
     },
   },
   {
-    // An all-in-one desktop: thin bezel, a silver chin and a slim aluminium stand.
+    // An all-in-one desktop: thin bezel, a brushed silver chin and an aluminium stand.
     id: "mac",
     label: "Mac",
     blurb: "An all-in-one desktop with a silver chin and stand.",
     category: "device",
     glassScreen: true,
-    inset: { t: 18, r: 18, b: 112, l: 18 },
+    inset: { t: 16, r: 16, b: 118, l: 16 },
     headerH: 8,
     radius: 18,
     titleAlign: "center",
@@ -889,37 +914,59 @@ const ALL_FRAMES: FrameDef[] = [
     rightW: 0,
     barBusy: true,
     ops: ({ x, y, w, h }, c) => {
-      const bodyH = h - 42; // the stand takes the last 42px
-      const chin = 54;
+      const bodyH = h - 50; // the stand takes the last 50px
+      const chin = 52;
+      const cx = x + w / 2, by = y + bodyH, foot = y + h - 9;
+      const sx = x + 16, sy = y + 16, sw = w - 32, sh = h - 134;
       const o: Op[] = [
-        // stand: a tapered neck, then a flat foot
+        // stand: a neck with curved sides, darkest right under the screen
         {
           t: "path",
-          d: `M${x + w / 2 - 44},${y + bodyH - 4}H${x + w / 2 + 44}L${x + w / 2 + 52},${y + h - 9}H${x + w / 2 - 52}Z`,
-          fill: "#c7ccd5",
+          d: `M${cx - 50},${by - 4}H${cx + 50}C${cx + 51},${by + 18} ${cx + 54},${foot - 8} ${cx + 66},${foot + 1}H${cx - 66}C${cx - 54},${foot - 8} ${cx - 51},${by + 18} ${cx - 50},${by - 4}Z`,
+          fill: "#c3c8d1",
+          fillGrad: { x1: cx, y1: by - 4, x2: cx, y2: foot + 1, stops: [[0, "#7f858f"], [0.35, "#b4b9c3"], [0.8, "#dfe2e8"], [1, "#c4c9d2"]] },
         },
-        { t: "rect", x: x + w / 2 - 70, y: y + h - 10, w: 140, h: 7, r: 3.5, fill: "#b6bcc6", shadow: c.hasBg ? { dx: 0, dy: 6, blur: 14, color: "#000", opacity: 0.3 } : undefined },
-        // body: white bezel + silver chin
+        // foot: a thin plate with a bright top edge
+        {
+          t: "rect", x: cx - 88, y: foot - 1, w: 176, h: 8, r: [3, 3, 4, 4], fill: "#b6bcc6",
+          fillGrad: { x1: cx, y1: foot - 1, x2: cx, y2: foot + 7, stops: [[0, "#f3f5f8"], [0.3, "#cdd2da"], [1, "#8f959f"]] },
+          shadow: c.hasBg ? { dx: 0, dy: 8, blur: 16, color: "#000", opacity: 0.38 } : undefined,
+        },
+        // body: white bezel, shading off slightly toward the bottom
         {
           t: "rect", x, y, w, h: bodyH, r: 18, fill: "#f3f4f6", role: "body",
-          shadow: c.hasBg ? { dx: 0, dy: 22, blur: 54, color: "#000", opacity: 0.38 } : undefined,
+          fillGrad: { x1: x, y1: y, x2: x, y2: by, stops: [[0, "#ffffff"], [1, "#eceef2"]] },
+          shadow: c.hasBg ? { dx: 0, dy: 24, blur: 56, color: "#000", opacity: 0.4 } : undefined,
         },
-        { t: "rect", x, y: y + bodyH - chin, w, h: chin, r: [0, 0, 18, 18], fill: "#d4d9e1" },
-        { t: "line", x1: x, y1: y + bodyH - chin, x2: x + w, y2: y + bodyH - chin, stroke: "#000000", sw: 1, opacity: 0.08 },
-        { t: "rect", x: x + 18, y: y + 18, w: w - 36, h: h - 130, r: 3, fill: c.hl.bg, role: "panel" },
-        { t: "circle", cx: x + w / 2, cy: y + 9, r: 2.2, fill: "#2b2b30" },
+        // chin: aluminium, lit from above
+        {
+          t: "rect", x, y: by - chin, w, h: chin, r: [0, 0, 18, 18], fill: "#d4d9e1",
+          fillGrad: { x1: x, y1: by - chin, x2: x, y2: by, stops: [[0, "#e6e9ee"], [0.55, "#d3d7df"], [1, "#b3b9c4"]] },
+        },
+        { t: "line", x1: x, y1: by - chin, x2: x + w, y2: by - chin, stroke: "#000000", sw: 1, opacity: 0.1 },
+        { t: "line", x1: x, y1: by - chin + 1, x2: x + w, y2: by - chin + 1, stroke: "#ffffff", sw: 1, opacity: 0.7 },
+        // rim light around the case
+        {
+          t: "rect", x: x + 0.5, y: y + 0.5, w: w - 1, h: bodyH - 1, r: 17.5, sw: 1,
+          strokeGrad: { x1: x, y1: y, x2: x, y2: by, stops: [[0, "#ffffff"], [0.7, "#d5d9e0"], [1, "#949aa6"]] },
+        },
+        { t: "rect", x: sx, y: sy, w: sw, h: sh, r: 4, fill: c.hl.bg, role: "panel" },
+        ...sheen(sx, sy, sw, sh, 4),
+        { t: "rect", x: sx - 0.5, y: sy - 0.5, w: sw + 1, h: sh + 1, r: 4.5, stroke: "#000000", sw: 1, strokeOpacity: 0.35 },
+        { t: "circle", cx, cy: y + 8, r: 2.4, fill: "#2b2b30" },
+        { t: "circle", cx: cx - 0.6, cy: y + 7.4, r: 0.8, fill: "#5a6a9a" },
       ];
       return o;
     },
   },
   {
-    // A laptop: black bezel with a notch, and the silver keyboard deck underneath.
+    // A laptop: black bezel with a notch, a sliver of keyboard, and the silver front edge.
     id: "macbook",
     label: "MacBook",
-    blurb: "A laptop with a notch and a silver keyboard deck.",
+    blurb: "A laptop with a notch, a keyboard and a silver body.",
     category: "device",
     glassScreen: true,
-    inset: { t: 16, r: 32, b: 40, l: 32 },
+    inset: { t: 16, r: 34, b: 50, l: 34 },
     headerH: 16,
     radius: 14,
     titleAlign: "center",
@@ -927,24 +974,64 @@ const ALL_FRAMES: FrameDef[] = [
     rightW: 0,
     barBusy: true,
     ops: ({ x, y, w, h }, c) => {
-      const lidH = h - 22;
-      const deck: [number, string][] = [[0, "#e4e6ea"], [1, "#a8adb6"]];
+      const lidH = h - 34;
+      const cx = x + w / 2, dy = y + lidH; // dy: where the lid meets the keyboard
+      const kbH = 13, lip = 12;
+      const back = { l: x + 15, r: x + w - 15 }, front = { l: x, r: x + w };
+      const at = (side: "l" | "r", t: number) => back[side] + (front[side] - back[side]) * t;
+      const sx = x + 34, sy = y + 16, sw = w - 68, sh = h - 66;
+      // the key well, seen almost edge-on, with two rows of keys in it
+      const wt = 0.16, wb = 0.72, wi = 44;
+      const well: [number, number][] = [
+        [at("l", wt) + wi, dy + kbH * wt], [at("r", wt) - wi, dy + kbH * wt],
+        [at("r", wb) - wi, dy + kbH * wb], [at("l", wb) + wi, dy + kbH * wb],
+      ];
+      const keys: Op[] = [0.32, 0.56].map((t, i) => {
+        const yy = dy + kbH * t;
+        return { t: "path", d: `M${at("l", t) + wi + 4},${yy}H${at("r", t) - wi - 4}`, stroke: "#3d4048", sw: 1.9 + i * 0.3, dash: [9 + i, 3.2] } as Op;
+      });
       const o: Op[] = [
         // lid with a black bezel
         {
-          t: "rect", x: x + 18, y, w: w - 36, h: lidH, r: [16, 16, 4, 4], fill: "#0e0e12", role: "body",
-          shadow: c.hasBg ? { dx: 0, dy: 18, blur: 44, color: "#000", opacity: 0.4 } : undefined,
+          t: "rect", x: x + 18, y, w: w - 36, h: lidH, r: [18, 18, 3, 3], fill: "#0c0c10", role: "body",
+          shadow: c.hasBg ? { dx: 0, dy: 20, blur: 48, color: "#000", opacity: 0.42 } : undefined,
         },
-        { t: "rect", x: x + 18.5, y: y + 0.5, w: w - 37, h: lidH - 1, r: [16, 16, 4, 4], stroke: "#8a8f99", sw: 1, strokeOpacity: 0.6 },
-        { t: "rect", x: x + 32, y: y + 16, w: w - 64, h: h - 56, r: 4, fill: c.hl.bg, role: "panel" },
+        // aluminium rim: bright at the top, fading down the sides
+        {
+          t: "rect", x: x + 18.75, y: y + 0.75, w: w - 37.5, h: lidH - 0.75, r: [17.25, 17.25, 3, 3], sw: 1.5,
+          strokeGrad: { x1: x, y1: y, x2: x, y2: dy, stops: [[0, "#d9dce2"], [0.12, "#8f949e"], [1, "#5b5f69"]] },
+        },
+        { t: "rect", x: sx, y: sy, w: sw, h: sh, r: [7, 7, 3, 3], fill: c.hl.bg, role: "panel" },
+        ...sheen(sx, sy, sw, sh, 7),
         // the notch with its camera
-        { t: "rect", x: x + w / 2 - 38, y: y + 15, w: 76, h: 13, r: [0, 0, 7, 7], fill: "#0e0e12" },
-        { t: "circle", cx: x + w / 2, cy: y + 21, r: 2, fill: "#262b3a" },
-        // keyboard deck and front lip
-        { t: "rect", x, y: y + lidH, w, h: 14, r: [3, 3, 10, 10], fill: "#cfd2d8" },
-        { t: "rect", x: x + 0.5, y: y + lidH, w: w - 1, h: 14, r: [3, 3, 10, 10], strokeGrad: { x1: x, y1: y + lidH, x2: x, y2: y + lidH + 14, stops: deck }, sw: 1 },
-        { t: "rect", x: x + w / 2 - 50, y: y + lidH, w: 100, h: 5, r: [0, 0, 5, 5], fill: "#9da2ab" },
-        { t: "rect", x: x + 26, y: y + lidH + 14, w: w - 52, h: 5, r: [0, 0, 6, 6], fill: "#8e939c", shadow: c.hasBg ? { dx: 0, dy: 8, blur: 18, color: "#000", opacity: 0.35 } : undefined },
+        { t: "rect", x: cx - 38, y: y + 15, w: 76, h: 14, r: [0, 0, 7, 7], fill: "#0c0c10" },
+        { t: "circle", cx, cy: y + 21, r: 2.4, fill: "#1c2233" },
+        { t: "circle", cx: cx - 0.6, cy: y + 20.4, r: 0.8, fill: "#5f74b8" },
+        // keyboard deck in perspective
+        {
+          t: "poly", pts: [[back.l, dy], [back.r, dy], [front.r, dy + kbH], [front.l, dy + kbH]], fill: "#b9bdc6",
+          fillGrad: { x1: x, y1: dy, x2: x, y2: dy + kbH, stops: [[0, "#83878f"], [0.4, "#b5b9c1"], [1, "#dfe2e7"]] },
+        },
+        // hinge shadow
+        { t: "rect", x: x + 50, y: dy - 2, w: w - 100, h: 3, r: 1, fill: "#08080b" },
+        { t: "poly", pts: well, fill: "#17181c" },
+        ...keys,
+        // trackpad
+        { t: "poly", pts: [[cx - 58, dy + kbH * 0.8], [cx + 58, dy + kbH * 0.8], [cx + 60, dy + kbH], [cx - 60, dy + kbH]], fill: "#a3a8b2", fillOpacity: 0.55 },
+        // front edge: rounded underside, bright top line, and the thumb scoop
+        {
+          t: "rect", x, y: dy + kbH, w, h: lip, r: [2, 2, 11, 11], fill: "#c4c8d0",
+          fillGrad: { x1: x, y1: dy + kbH, x2: x, y2: dy + kbH + lip, stops: [[0, "#f1f3f6"], [0.25, "#cfd3da"], [0.75, "#a3a8b2"], [1, "#7b808b"]] },
+          shadow: c.hasBg ? { dx: 0, dy: 10, blur: 20, color: "#000", opacity: 0.42 } : undefined,
+        },
+        { t: "rect", x: x + 2, y: dy + kbH, w: w - 4, h: 1, r: 0.5, fill: "#ffffff", fillOpacity: 0.85 },
+        {
+          t: "rect", x: cx - 50, y: dy + kbH, w: 100, h: 5, r: [0, 0, 5, 5], fill: "#8e939d",
+          fillGrad: { x1: x, y1: dy + kbH, x2: x, y2: dy + kbH + 5, stops: [[0, "#7c818b"], [1, "#b4b9c2"]] },
+        },
+        // rubber feet
+        { t: "rect", x: x + 40, y: dy + kbH + lip, w: 46, h: 3, r: [0, 0, 3, 3], fill: "#2a2c32" },
+        { t: "rect", x: x + w - 86, y: dy + kbH + lip, w: 46, h: 3, r: [0, 0, 3, 3], fill: "#2a2c32" },
       ];
       return o;
     },
@@ -1073,6 +1160,7 @@ const ALL_FRAMES: FrameDef[] = [
     blurb: "A tall phone with a Dynamic Island. Best for short snippets and stories.",
     category: "device",
     glassScreen: true,
+    alwaysBar: true,
     phone: { w: 380, ratio: 2.08 },
     inset: { t: 13, r: 13, b: 13, l: 13 },
     headerH: 58,
@@ -1120,6 +1208,7 @@ const ALL_FRAMES: FrameDef[] = [
     blurb: "A tall Android phone with a punch-hole camera. Best for short snippets and stories.",
     category: "device",
     glassScreen: true,
+    alwaysBar: true,
     phone: { w: 376, ratio: 2.14 },
     inset: { t: 10, r: 10, b: 10, l: 10 },
     headerH: 46,
@@ -1157,35 +1246,60 @@ const ALL_FRAMES: FrameDef[] = [
     },
   },
   {
-    // The code on a monitor: dark bezel, a chin with a status light, and a stand.
+    // A desk monitor: a hairline bezel, a slim chin with a status light, and a metal stand.
     id: "monitor",
     label: "Monitor",
-    blurb: "Your code on a screen, with a bezel and a stand.",
+    blurb: "A slim-bezel desk monitor on a metal stand.",
     category: "device",
-    inset: { t: 14, r: 14, b: 60, l: 14 },
-    headerH: 6,
-    radius: 16,
+    glassScreen: true,
+    inset: { t: 9, r: 9, b: 84, l: 9 },
+    headerH: 8,
+    radius: 12,
     titleAlign: "center",
     leftW: 0,
     rightW: 0,
     barBusy: true,
     ops: ({ x, y, w, h }, c) => {
-      const bezelH = h - 36;
+      const bezelH = h - 60;
+      const cx = x + w / 2, by = y + bezelH, foot = y + h - 10;
+      const sx = x + 9, sy = y + 9, sw = w - 18, sh = h - 93;
       const o: Op[] = [
-        // stand: neck, then base
-        { t: "poly", pts: [[x + w / 2 - 26, y + bezelH - 2], [x + w / 2 + 26, y + bezelH - 2], [x + w / 2 + 34, y + h - 10], [x + w / 2 - 34, y + h - 10]], fill: "#2c2738" },
-        { t: "rect", x: x + w / 2 - 80, y: y + h - 12, w: 160, h: 10, r: 5, fill: "#3a3448", shadow: c.hasBg ? { dx: 0, dy: 6, blur: 14, color: "#000", opacity: 0.35 } : undefined },
+        // stand: a flat metal column, shaded across its width, darkest under the screen
         {
-          t: "rect", x, y, w, h: bezelH, r: 16, fill: "#17141f", role: "body",
-          shadow: c.hasBg ? { dx: 0, dy: 20, blur: 50, color: "#000", opacity: 0.4 } : undefined,
+          t: "rect", x: cx - 27, y: by - 2, w: 54, h: foot - by + 4, r: 0, fill: "#3a3d47",
+          fillGrad: { x1: cx - 27, y1: 0, x2: cx + 27, y2: 0, stops: [[0, "#23252c"], [0.18, "#5d616d"], [0.5, "#444854"], [0.82, "#5d616d"], [1, "#23252c"]] },
         },
-        { t: "rect", x: x + 0.5, y: y + 0.5, w: w - 1, h: bezelH - 1, r: 16, stroke: "#ffffff", sw: 1, strokeOpacity: 0.1 },
-        { t: "rect", x: x + 14, y: y + 14, w: w - 28, h: h - 74, r: 4, fill: c.hl.bg, role: "panel" },
-        { t: "circle", cx: x + w / 2, cy: y + 7, r: 2, fill: "#3a3448" },
-        { t: "circle", cx: x + w / 2, cy: y + bezelH - 11, r: 3, fill: GREEN },
+        {
+          t: "rect", x: cx - 27, y: by - 2, w: 54, h: 20, r: 0, fill: "#000000",
+          fillGrad: { x1: 0, y1: by - 2, x2: 0, y2: by + 18, stops: [[0, "rgba(0,0,0,0.7)"], [1, "rgba(0,0,0,0)"]] },
+        },
+        // base plate
+        {
+          t: "path",
+          d: `M${cx - 78},${foot}H${cx + 78}L${cx + 96},${foot + 5}V${foot + 7}A3,3 0 0 1 ${cx + 93},${foot + 10}H${cx - 93}A3,3 0 0 1 ${cx - 96},${foot + 7}V${foot + 5}Z`,
+          fill: "#3a3d47",
+          fillGrad: { x1: 0, y1: foot, x2: 0, y2: foot + 10, stops: [[0, "#6d717e"], [0.5, "#4b4f5b"], [0.52, "#33363f"], [1, "#1c1e24"]] },
+          shadow: c.hasBg ? { dx: 0, dy: 8, blur: 18, color: "#000", opacity: 0.45 } : undefined,
+        },
+        // case
+        {
+          t: "rect", x, y, w, h: bezelH, r: 12, fill: "#121319", role: "body",
+          fillGrad: { x1: 0, y1: y, x2: 0, y2: by, stops: [[0, "#1b1d25"], [0.8, "#111218"], [1, "#1d1f28"]] },
+          shadow: c.hasBg ? { dx: 0, dy: 22, blur: 52, color: "#000", opacity: 0.44 } : undefined,
+        },
+        {
+          t: "rect", x: x + 0.5, y: y + 0.5, w: w - 1, h: bezelH - 1, r: 11.5, sw: 1,
+          strokeGrad: { x1: 0, y1: y, x2: 0, y2: by, stops: [[0, "#7a7f8e"], [0.25, "#3c404c"], [1, "#50545f"]] },
+        },
+        { t: "rect", x: sx, y: sy, w: sw, h: sh, r: 5, fill: c.hl.bg, role: "panel" },
+        ...sheen(sx, sy, sw, sh, 5),
+        { t: "rect", x: sx - 0.5, y: sy - 0.5, w: sw + 1, h: sh + 1, r: 5.5, stroke: "#000000", sw: 1, strokeOpacity: 0.6 },
+        // status light
+        { t: "circle", cx, cy: by - 12, r: 6, fill: GREEN, opacity: 0.16 },
+        { t: "circle", cx, cy: by - 12, r: 2.4, fill: GREEN },
       ];
       if (c.title)
-        o.push({ t: "text", x: x + w - 22, y: y + bezelH - 11, text: fit(c, c.title, 10.5, 500, w / 2 - 40, true), size: 10.5, weight: 500, mono: true, fill: "#ffffff", opacity: 0.35, align: "right" });
+        o.push({ t: "text", x: x + w - 20, y: by - 12, text: fit(c, c.title, 10.5, 500, w / 2 - 40, true), size: 10.5, weight: 500, mono: true, fill: "#ffffff", opacity: 0.4, align: "right" });
       return o;
     },
   },
@@ -1211,6 +1325,11 @@ export const FRAMES: FrameDef[] = FRAME_ORDER.map((id) => ALL_FRAMES.find((f) =>
 );
 
 export const DEFAULT_FRAME: FrameId = "classic";
+
+/** Whether the frame's top bar is drawn. */
+export function hasBar(s: { showWindow: boolean; frame: string }) {
+  return s.showWindow || !!frameById(s.frame).alwaysBar;
+}
 
 export function frameById(id: string | undefined): FrameDef {
   return FRAMES.find((f) => f.id === id) ?? FRAMES[0];
@@ -1305,14 +1424,68 @@ export function applyGlass(ops: Op[], amount: number, screenOnly = false): { ops
 
 export type PaintOpts = { monoStack: string; frost?: number; body?: string | null };
 
+function gradient(ctx: CanvasRenderingContext2D, g: Grad) {
+  const lg = ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+  g.stops.forEach(([o, c]) => lg.addColorStop(o, c));
+  return lg;
+}
+
 function strokeStyleFor(ctx: CanvasRenderingContext2D, op: ShapeOp) {
-  if (op.strokeGrad) {
-    const g = op.strokeGrad;
-    const lg = ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
-    g.stops.forEach(([o, c]) => lg.addColorStop(o, c));
-    return lg;
-  }
+  if (op.strokeGrad) return gradient(ctx, op.strokeGrad);
   return hexA(op.stroke!, op.strokeOpacity ?? 1);
+}
+
+/** Canvas shadows ignore the drawing scale, so they'd look different at 1x, 2x and 4x. Multiply shadow
+ *  sizes by this: they are tuned for the 2x preview. The SVG uses the same sizes, halved. */
+export function shadowScale(ctx: CanvasRenderingContext2D) {
+  return Math.abs(ctx.getTransform().a) / 2;
+}
+
+const blurSteps: HTMLCanvasElement[] = [];
+/** A soft copy of the canvas over itself, for Safari, which has no canvas blur filter: shrink the
+ *  picture, average the pixels a few times (cheap at that size), then stretch it back. */
+function drawBlurred(ctx: CanvasRenderingContext2D, px: number) {
+  const src = ctx.canvas;
+  const n = Math.max(0, Math.floor(Math.log2(px / 3)));
+  let from: HTMLCanvasElement = src;
+  for (let i = 1; i <= Math.max(1, n); i++) {
+    const c = (blurSteps[i] ??= document.createElement("canvas"));
+    const k = n === 0 ? 1 : 2 ** i;
+    c.width = Math.max(1, Math.ceil(src.width / k));
+    c.height = Math.max(1, Math.ceil(src.height / k));
+    c.getContext("2d")!.drawImage(from, 0, 0, c.width, c.height);
+    from = c;
+  }
+  const g = from.getContext("2d", { willReadFrequently: true })!;
+  const { width: w, height: h } = from;
+  const img = g.getImageData(0, 0, w, h);
+  // three averages in a row are very close to a true blur of this size
+  const r = Math.max(1, Math.round((px * w) / src.width));
+  for (let pass = 0; pass < 3; pass++) {
+    boxBlur(img.data, w, h, 4, w * 4, r);
+    boxBlur(img.data, h, w, w * 4, 4, r);
+  }
+  g.putImageData(img, 0, 0);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(from, 0, 0, src.width, src.height);
+}
+
+/** Average each pixel with its neighbours along one direction. */
+function boxBlur(d: Uint8ClampedArray, len: number, rows: number, step: number, rowStep: number, r: number) {
+  const line = new Uint8ClampedArray(len);
+  const size = 2 * r + 1;
+  for (let y = 0; y < rows; y++)
+    for (let ch = 0; ch < 4; ch++) {
+      const o = y * rowStep + ch;
+      const at = (i: number) => line[i < 0 ? 0 : i >= len ? len - 1 : i];
+      for (let i = 0; i < len; i++) line[i] = d[o + i * step];
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += at(i);
+      for (let i = 0; i < len; i++) {
+        d[o + i * step] = sum / size;
+        sum += at(i + r + 1) - at(i - r);
+      }
+    }
 }
 
 export function paintOps(ctx: CanvasRenderingContext2D, ops: Op[], opts: PaintOpts) {
@@ -1334,19 +1507,25 @@ export function paintOps(ctx: CanvasRenderingContext2D, ops: Op[], opts: PaintOp
         ctx.clip(new Path2D(body));
         const t = ctx.getTransform();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.filter = `blur(${Math.max(1, Math.round(frost * Math.abs(t.a)))}px)`;
-        ctx.drawImage(ctx.canvas, 0, 0);
+        const px = Math.max(1, Math.round(frost * Math.abs(t.a)));
+        if (typeof ctx.filter === "string") {
+          ctx.filter = `blur(${px}px)`;
+          ctx.drawImage(ctx.canvas, 0, 0);
+        } else drawBlurred(ctx, px);
         ctx.restore();
       }
       if (op.fill) {
         if (op.shadow) {
           ctx.shadowColor = hexA(op.shadow.color, op.shadow.opacity * (body && op.role === "body" ? 0.7 : 1));
-          ctx.shadowBlur = op.shadow.blur;
-          ctx.shadowOffsetX = op.shadow.dx;
-          ctx.shadowOffsetY = op.shadow.dy;
+          const k = shadowScale(ctx);
+          ctx.shadowBlur = op.shadow.blur * k;
+          ctx.shadowOffsetX = op.shadow.dx * k;
+          ctx.shadowOffsetY = op.shadow.dy * k;
         }
-        ctx.fillStyle = hexA(op.fill, op.fillOpacity ?? 1);
+        ctx.fillStyle = op.fillGrad ? gradient(ctx, op.fillGrad) : hexA(op.fill, op.fillOpacity ?? 1);
+        if (op.fillGrad) ctx.globalAlpha = op.fillOpacity ?? 1;
         ctx.fill(path, op.evenodd ? "evenodd" : "nonzero");
+        ctx.globalAlpha = 1;
         ctx.shadowColor = "transparent";
       }
       if (op.stroke || op.strokeGrad) {
@@ -1397,6 +1576,21 @@ export function paintOps(ctx: CanvasRenderingContext2D, ops: Op[], opts: PaintOp
 
 export type SvgOpts = { monoStack: string; frost?: number; body?: string | null; bgRef?: string | null };
 
+/** An SVG gradient. See-through colours become stop-opacity, which every SVG app understands. */
+function gradSVG(id: string, g: Grad) {
+  const stop = ([o, c]: [number, string]) => {
+    const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(c);
+    return m
+      ? `<stop offset="${o}" stop-color="rgb(${m[1]},${m[2]},${m[3]})" stop-opacity="${m[4]}"/>`
+      : `<stop offset="${o}" stop-color="${c}"/>`;
+  };
+  return (
+    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}">` +
+    g.stops.map(stop).join("") +
+    `</linearGradient>`
+  );
+}
+
 /** SVG for the frame ops. Filters, gradients, masks and clips are added to `defs`. */
 export function opsToSVG(ops: Op[], defs: string[], opts: SvgOpts): string {
   const { monoStack, frost = 0, body = null, bgRef = null } = opts;
@@ -1409,7 +1603,7 @@ export function opsToSVG(ops: Op[], defs: string[], opts: SvgOpts): string {
   for (const op of ops) {
     if (op.t === "rect" || op.t === "poly" || op.t === "path") {
       if (frost > 0 && body && bgRef && op.role === "body") {
-        defs.push(`<filter id="frost" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${frost / 2}"/></filter>`);
+        defs.push(`<filter id="frost" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${frost}"/></filter>`);
         out.push(`<g clip-path="url(#fbody)"><use href="#${bgRef}" filter="url(#frost)"/></g>`);
       }
       let extra = "";
@@ -1418,7 +1612,7 @@ export function opsToSVG(ops: Op[], defs: string[], opts: SvgOpts): string {
         const s = op.shadow;
         const op2 = s.opacity * (body && op.role === "body" ? 0.7 : 1);
         defs.push(
-          `<filter id="${id}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="${s.dx}" dy="${s.dy}" stdDeviation="${s.blur / 2}" flood-color="${s.color}" flood-opacity="${op2}"/></filter>`,
+          `<filter id="${id}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="${s.dx / 2}" dy="${s.dy / 2}" stdDeviation="${s.blur / 4}" flood-color="${s.color}" flood-opacity="${op2}"/></filter>`,
         );
         extra += ` filter="url(#${id})"`;
       }
@@ -1426,19 +1620,20 @@ export function opsToSVG(ops: Op[], defs: string[], opts: SvgOpts): string {
       let stroke = "";
       if (op.strokeGrad) {
         const id = `fgr${n++}`;
-        const g = op.strokeGrad;
-        defs.push(
-          `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}">` +
-            g.stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("") +
-            `</linearGradient>`,
-        );
+        defs.push(gradSVG(id, op.strokeGrad));
         stroke = ` stroke="url(#${id})" stroke-width="${op.sw ?? 1}"${op.strokeOpacity !== undefined ? ` stroke-opacity="${op.strokeOpacity}"` : ""}`;
       } else if (op.stroke) {
         stroke = ` stroke="${op.stroke}" stroke-width="${op.sw ?? 1}"${op.strokeOpacity !== undefined ? ` stroke-opacity="${op.strokeOpacity}"` : ""}`;
       }
       if (stroke && op.dash) stroke += ` stroke-dasharray="${op.dash.join(" ")}"`;
+      let paint = op.fill;
+      if (op.fill && op.fillGrad) {
+        const id = `fgr${n++}`;
+        defs.push(gradSVG(id, op.fillGrad));
+        paint = `url(#${id})`;
+      }
       const fill = op.fill
-        ? `fill="${op.fill}"${op.fillOpacity !== undefined ? ` fill-opacity="${op.fillOpacity}"` : ""}${op.evenodd ? ` fill-rule="evenodd"` : ""}`
+        ? `fill="${paint}"${op.fillOpacity !== undefined ? ` fill-opacity="${op.fillOpacity}"` : ""}${op.evenodd ? ` fill-rule="evenodd"` : ""}`
         : `fill="none"`;
       const cap = op.t === "path" && stroke ? ` stroke-linecap="round" stroke-linejoin="round"` : "";
       out.push(`<path d="${shapeD(op)}" ${fill}${stroke}${cap}${extra}/>`);

@@ -16,7 +16,7 @@
   --line-2: #3a3250;
   --text: #f3eff9;
   --muted: #9a91ab;
-  --faint: #645b76;
+  --faint: #857b99;
 
   /* Verdicts */
   --ac: #3ee68a;
@@ -332,6 +332,10 @@ input[type="range"].range::-moz-range-thumb {
   transform: none;
   filter: none;
 }
+
+/* top of the page: same entrance, but pure CSS, so it doesn't wait for the scripts */
+.reveal-now { animation: reveal-now 0.7s var(--press) both; }
+@keyframes reveal-now { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
 
 .blink {
   animation: blink 1.05s steps(1) infinite;
@@ -903,8 +907,7 @@ input[type="range"].range::-moz-range-thumb {
 /* hero stats */
 .hero-stats > div + div { border-left: 1px solid var(--line-2); }
 @media (max-width: 639px) {
-  .hero-stats > div:nth-child(3) { border-left: 0; }
-  .hero-stats > div:nth-child(n + 3) { border-top: 1px solid var(--line-2); }
+  .hero-stats > div + div { border-left: 0; } /* a plain 2 × 2 grid on phones */
 }
 
 /* cards that light up where the cursor is */
@@ -1570,7 +1573,7 @@ input[type="range"].range::-moz-range-thumb {
 .force-dark, [data-theme="light"] .force-dark {
   color-scheme: dark;
   --ink: #0b0a0f; --ink-2: #110f17; --panel: #15121d; --panel-2: #1c1827; --panel-3: #262033;
-  --line: #2a2438; --line-2: #3a3250; --text: #f3eff9; --muted: #9a91ab; --faint: #645b76; --nav: #cdc6da;
+  --line: #2a2438; --line-2: #3a3250; --text: #f3eff9; --muted: #9a91ab; --faint: #857b99; --nav: #cdc6da;
   --ac: #3ee68a; --ac-2: #2bc472; --ac-shadow: #157a43;
   color: var(--text);
 }
@@ -1654,7 +1657,7 @@ input[type="range"].range::-moz-range-thumb {
 /* the scrolling feature band: lighter frame corners and holes */
 [data-theme="light"] .film-strip { background: #fff; border-color: var(--line); }
 /* section eyebrows and tags read a touch darker on white */
-[data-theme="light"] .tag, [data-theme="light"] .eyebrow { color: #6c6480; }
+[data-theme="light"] :is(.tag, .eyebrow):not(.force-dark *):not([class*="text-["]) { color: #6c6480; }
 [data-theme="light"] .ring-card { box-shadow: 0 30px 60px -28px rgba(50,35,100,.4), 0 0 0 1px rgba(30,20,60,.06); }
 /* very small phones: logo icon only in the navbar, so the links and switch fit */
 @media (max-width: 363px) { header .logo-live .display { display: none; } }
@@ -1720,7 +1723,7 @@ input[type="range"].range::-moz-range-thumb {
 [data-theme="light"] footer nav a { color: #3e3752; }
 [data-theme="light"] footer nav a:hover { color: #17131f; }
 /* section eyebrows: a touch stronger */
-[data-theme="light"] .tag, [data-theme="light"] .eyebrow { color: #5f5775; }
+[data-theme="light"] :is(.tag, .eyebrow):not(.force-dark *):not([class*="text-["]) { color: #5f5775; }
 /* text selection and focus rings tuned for white */
 [data-theme="light"] :focus-visible { outline-color: #6d4dff; }
 /* page rhythm in light mode: some sections sit on their own surface */
@@ -1744,3 +1747,17 @@ input[type="range"].range::-moz-range-thumb {
     box-shadow: 0 1px 2px rgba(40,25,80,.05), 0 12px 30px -20px rgba(60,40,110,.35);
   }
 }
+
+/* ---- readability fixes ---- */
+/* dark text on green (as in dark mode): white on this green was hard to read */
+[data-theme="light"] .btn-ac,
+[data-theme="light"] [class*="bg-[var(--ac)]"][class*="text-[var(--ink)]"] { color: #0b0a0f; }
+/* coloured category labels: the pastel colours are too pale on white */
+.cat-pill { color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+[data-theme="light"] .cat-pill { color: color-mix(in srgb, var(--c) 45%, #17131f); }
+[data-theme="light"] { --wa-text: #c2264a; }
+/* iPhones zoom the page in when you tap a text box with letters under 16px */
+@supports (-webkit-touch-callout: none) {
+  .field, .editor-text { font-size: 16px !important; }
+}
+@media (prefers-reduced-motion: reduce) { .reveal-now { animation: none; } }

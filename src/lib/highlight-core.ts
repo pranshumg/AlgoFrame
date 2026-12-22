@@ -126,7 +126,14 @@ export async function highlightNow(code: string, lang: string, theme: string): P
     useLang = "text";
   }
   const src = code.replace(/\t/g, "    ").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
-  const r = hl.codeToTokens(src, { lang: useLang, theme });
+  const r = hl.codeToTokens(src, {
+    lang: useLang,
+    theme,
+    // By default a line that takes over 0.5s is left half-coloured. The first line after opening the
+    // page can take that long on a slow computer, while the grammar warms up. This runs in a
+    // background worker, so it's fine to let it finish (0 = no limit).
+    tokenizeTimeLimit: 0,
+  });
   const bg = r.bg ?? "#1e1e1e";
   const fg = r.fg ?? "#d4d4d4";
   return {
