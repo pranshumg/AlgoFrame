@@ -295,6 +295,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   const [wipe, setWipe] = useState<{ n: number; x: number; y: number } | null>(null);
   const [auto, setAuto] = useState(true);
   const hold = useRef(false);
+  const lastAuto = useRef(0); // when the current scene started its turn
   const bar = useRef<HTMLSpanElement>(null);
   const origin = useRef({ x: 50, y: 50 });
   const AUTO_MS = 7000;
@@ -325,7 +326,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     if (box.current) io.observe(box.current);
     const t0 = performance.now();
-    let lastAuto = performance.now();
+    lastAuto.current = performance.now();
     let size = { w: 0, h: 0, k: 1 };
     const fit = (c: HTMLCanvasElement) => {
       const r = c.getBoundingClientRect();
@@ -348,7 +349,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       raf = requestAnimationFrame(tick);
       if (motionPaused()) return;
       if (!seen || document.hidden) {
-        lastAuto = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
+        lastAuto.current = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
         return;
       }
       const t = reduce ? undefined : (now - t0) / 1000;
@@ -356,16 +357,16 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       if (incoming.current) paint(front.current, incoming.current, t);
       // autoplay
       if (auto && !hold.current && !reduce) {
-        const p = (now - lastAuto) / AUTO_MS;
+        const p = (now - lastAuto.current) / AUTO_MS;
         if (bar.current) bar.current.style.width = `${Math.min(100, p * 100)}%`;
         if (p >= 1) {
-          lastAuto = now;
+          lastAuto.current = now;
           const i = SCENES.findIndex((x) => x.id === (incoming.current ?? shown.current));
           origin.current = { x: 50, y: 50 };
           onSelect(SCENES[(i + 1) % SCENES.length].id);
         }
       } else if (hold.current) {
-        lastAuto = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
+        lastAuto.current = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -381,6 +382,7 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     if (sel === shown.current && !incoming.current) return;
     incoming.current = sel;
     if (bar.current) bar.current.style.width = "0%";
+    lastAuto.current = performance.now(); // every new scene gets its full turn, also one you picked
     setWipe((w) => ({ n: (w?.n ?? 0) + 1, ...origin.current }));
     const t = setTimeout(() => {
       shown.current = sel;

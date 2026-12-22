@@ -373,8 +373,9 @@ function Showcase({ thumbs, hrefFor }: { thumbs: Record<string, string>; hrefFor
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = setInterval(() => setI((v) => stepTo(v, 1)), 2600);
     return () => clearInterval(t);
+    // `i` restarts the wait after every change, so a frame you picked gets its full turn too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, paused]);
+  }, [ready, paused, i]);
 
   const color = CAT[f.category].color;
   const go = (d: number) => setI((v) => stepTo(v, d));
