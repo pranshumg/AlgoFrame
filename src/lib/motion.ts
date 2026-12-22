@@ -18,3 +18,22 @@ export function pauseMotion(done: Promise<unknown>, maxMs = 1200) {
   timer = setTimeout(resume, maxMs);
   done.then(resume, resume);
 }
+
+/**
+ * Resolves once the visitor can really see the page. Chrome loads a page in secret while you are
+ * still typing its address, and tabs can open in the background: an intro that starts right away
+ * would be over before anyone sees it.
+ */
+export function whenShown(): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("prerenderingchange", check);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", check);
+    document.addEventListener("prerenderingchange", check);
+    check();
+  });
+}

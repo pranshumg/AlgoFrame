@@ -1748,3 +1748,7 @@ input[type="range"].range::-moz-range-thumb {
 /* Decorations rest while their section is off screen (see OffscreenPause). */
 [data-off], [data-off]::before, [data-off]::after,
 [data-off] *, [data-off] *::before, [data-off] *::after { animation-play-state: paused !important; }
+
+/* Loaded but not on screen yet (Chrome preloads pages while you type, or a background tab):
+   hold the entrances until someone is looking. Set by the small script in layout.tsx. */
+[data-wait] *, [data-wait] *::before, [data-wait] *::after { animation-play-state: paused !important; }

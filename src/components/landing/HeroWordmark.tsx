@@ -5,6 +5,7 @@
 // They scatter away from the mouse, spring back, and a few cells flash at random.
 
 import { useEffect, useRef } from "react";
+import { whenShown } from "@/lib/motion";
 
 type Cell = {
   tx: number; // target position
@@ -163,6 +164,7 @@ export default function HeroWordmark() {
       if (!started) {
         // Let the page finish loading first, so the fly-in doesn't compete with start-up work.
         await pageSettled();
+        await whenShown();
         if (disposed) return;
         started = true;
         start = performance.now();

@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           // apply the saved light/dark choice before the page is drawn (no flash)
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("af-theme");if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("af-theme");if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}(function(d){if(!d.hidden)return;var h=d.documentElement,s=function(){if(!d.hidden)h.removeAttribute("data-wait")};h.setAttribute("data-wait","");d.addEventListener("visibilitychange",s);d.addEventListener("prerenderingchange",s)})(document)`,
           }}
         />
         {/* without scripts nothing can scroll into view, so show everything */}
