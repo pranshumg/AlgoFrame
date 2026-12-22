@@ -591,6 +591,7 @@ export default function Studio() {
           <ExportMenu
             animating={animating}
             scale={scale}
+            actual={Math.round(exportK * 10) / 10}
             setScale={setScale}
             disabled={animating ? !prep || !!exporting : !stillReady || busy}
             primaryLabel={animating ? (supportsMp4() || typeof window === "undefined" ? "Export MP4" : "Export WebM") : "Export PNG"}
@@ -693,7 +694,7 @@ export default function Studio() {
             </div>
           </div>
           <div className={`relative min-h-0 flex-1 p-8 lg:p-12 ${animating ? "pb-24 lg:pb-28" : "pb-14 lg:pb-16"}`}>
-            <div ref={stageRef} className="stage-scroll h-full min-h-0 w-full overflow-auto">
+            <div ref={stageRef} className={`stage-scroll h-full min-h-0 w-full ${scaleNow > fit + 0.005 ? "overflow-auto" : "overflow-visible"}`}>
               <div className="flex min-h-full min-w-full w-max items-center justify-center">
               <div className={`preview-tilt ${ready ? "" : "hidden"} ${zoom !== null && zoom > fit + 0.005 ? "no-tilt" : ""}`}>
                 <div key={lookKey} className="viewfinder stage-pop relative">
@@ -796,7 +797,7 @@ export default function Studio() {
           />
 
           {/* status bar */}
-          <div className="flex h-8 items-center gap-4 border-t border-[var(--line)] bg-[var(--panel)] px-4 font-mono text-[11px] text-[var(--faint)]">
+          <div className="flex h-8 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-[var(--line)] bg-[var(--panel)] px-4 font-mono text-[11px] text-[var(--faint)]">
             <span className="flex items-center gap-1.5 text-[var(--muted)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--ac)]" />
               {LANGUAGES.find((l) => l.id === store.lang)?.label ?? store.lang}
@@ -807,7 +808,7 @@ export default function Studio() {
             <span className="hidden tabular-nums sm:inline">
               {lineCount} lines · {editorValue.length} chars
             </span>
-            <span className="ml-auto hidden whitespace-nowrap md:inline">
+            <span className="ml-auto hidden truncate md:inline">
               {animating ? "Space plays · " : ""}Tab = 4 spaces
             </span>
           </div>
@@ -1193,6 +1194,7 @@ function ModeSwitch({ value, onChange, compact }: { value: Mode; onChange: (m: M
 function ExportMenu({
   animating,
   scale,
+  actual,
   setScale,
   disabled,
   primaryLabel,
@@ -1201,6 +1203,8 @@ function ExportMenu({
 }: {
   animating: boolean;
   scale: Scale;
+  /** The size the file will really have: big videos are capped below the chosen size. */
+  actual: number;
   setScale: (s: Scale) => void;
   disabled: boolean;
   primaryLabel: string;
@@ -1232,7 +1236,7 @@ function ExportMenu({
         title={`${primaryLabel} (Ctrl/Cmd + S)`}
       >
         <DownloadIcon /> <span className="hidden sm:inline">{primaryLabel}</span>
-        <span className="rounded-[5px] bg-[rgba(11,10,15,0.15)] px-1.5 py-0.5 font-mono text-[11px]">{scale}x</span>
+        <span className="rounded-[5px] bg-[rgba(11,10,15,0.15)] px-1.5 py-0.5 font-mono text-[11px]">{actual}x</span>
       </button>
       <button
         type="button"
