@@ -11,6 +11,7 @@ import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options
 import { clearMeasureCache, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
+import { DEFAULT_INDENT, detectIndent } from "@/lib/indent";
 import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, pickSettings, useStore, type Background } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
@@ -848,7 +849,7 @@ export default function Studio() {
               {lineCount} lines · {editorValue.length} chars
             </span>
             <span className="ml-auto hidden truncate md:inline">
-              {animating ? "Space plays · " : ""}Tab = 4 spaces
+              {animating ? "Space plays · " : ""}Tab = {detectIndent(store.code) ?? DEFAULT_INDENT} spaces
             </span>
           </div>
         </section>
@@ -1061,14 +1062,16 @@ function CodeEditor({
     e.preventDefault();
     const t = e.currentTarget;
     const { selectionStart: a, selectionEnd: b, value: v } = t;
-    if (!e.shiftKey && a === b) return replaceRange(t, a, b, "    ");
+    const size = detectIndent(v) ?? DEFAULT_INDENT; // follows the code: 2 in 2-space code, and so on
+    const one = " ".repeat(size);
+    if (!e.shiftKey && a === b) return replaceRange(t, a, b, one);
     const from = v.lastIndexOf("\n", a - 1) + 1;
     // A selection ending at the very start of a line doesn't include that line.
     const last = b > a && v[b - 1] === "\n" ? b - 1 : b;
     const nl = v.indexOf("\n", last);
     const to = nl < 0 ? v.length : nl;
     const old = v.slice(from, to).split("\n");
-    const next = old.map((l) => (e.shiftKey ? l.replace(/^ {1,4}/, "") : l ? "    " + l : l));
+    const next = old.map((l) => (e.shiftKey ? l.slice(Math.min(size, l.length - l.trimStart().length)) : l ? one + l : l));
     if (next.join("\n") === old.join("\n")) return;
     replaceRange(t, from, to, next.join("\n"));
     const first = next[0].length - old[0].length;
@@ -1076,13 +1079,15 @@ function CodeEditor({
     t.setSelectionRange(Math.max(from, a + first), Math.max(from, b + all));
   };
 
-  // Pasted tabs become 4 spaces, as in the image.
+  // Pasted tabs become spaces, as wide as the indentation of the code they join.
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const text = e.clipboardData.getData("text/plain");
     if (!text.includes("\t")) return;
     e.preventDefault();
     const t = e.currentTarget;
-    replaceRange(t, t.selectionStart, t.selectionEnd, text.replace(/\r\n?/g, "\n").replace(/\t/g, "    "));
+    const { selectionStart: a, selectionEnd: b, value: v } = t;
+    const size = detectIndent(v.slice(0, a) + v.slice(b)) ?? DEFAULT_INDENT;
+    replaceRange(t, a, b, text.replace(/\r\n?/g, "\n").replace(/\t/g, " ".repeat(size)));
   };
   const trackCursor = () => {
     const t = ref.current;
@@ -1151,10 +1156,11 @@ function CodeEditor({
           onChange={(e) => {
             const t = e.currentTarget;
             let v = t.value;
-            // Tabs become 4 spaces (as in the image), so pasted code keeps its colours here too.
+            // Tabs that arrive another way (dropped text, for example) become spaces too.
             if (v.includes("\t")) {
-              const caret = t.selectionStart + (v.slice(0, t.selectionStart).split("\t").length - 1) * 3;
-              v = v.replace(/\t/g, "    ");
+              const size = detectIndent(value) ?? DEFAULT_INDENT;
+              const caret = t.selectionStart + (v.slice(0, t.selectionStart).split("\t").length - 1) * (size - 1);
+              v = v.replace(/\t/g, " ".repeat(size));
               requestAnimationFrame(() => {
                 if (ref.current) ref.current.selectionStart = ref.current.selectionEnd = caret;
               });
