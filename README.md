@@ -124,6 +124,7 @@ Every frame is drawn live with your theme and font, so it always matches your co
 | **PNG** at 1×, 2× or 4× | In the menu next to Copy, or **Ctrl / Cmd + S** |
 | **SVG** | Sharp at any size |
 | **Copy image** | The main button, or **Ctrl / Cmd + Shift + C** |
+| **Share** | On phones: sends the image or video straight to X, WhatsApp, LinkedIn or any other app |
 | **MP4 / GIF** | Turn on **Live**, **Animate** or both |
 | **Carousel** | PDF for LinkedIn, or a zip of PNGs |
 | **Share link** | The link holds your code and settings, so anyone who opens it sees the same image |

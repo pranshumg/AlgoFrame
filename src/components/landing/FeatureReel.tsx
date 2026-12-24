@@ -41,11 +41,6 @@ while (lo < hi) {
 }
 return lo;`;
 
-const CODE_NAIVE = `// smallest i with a[i] >= x
-for (int i = 0; i < n; i++)
-    if (a[i] >= x) return i;
-return n;`;
-
 const CODE_LONG = `// Segment tree: point update, range sum
 struct SegTree {
     int n;
@@ -132,7 +127,7 @@ const CHAPTERS: Chapter[] = [
     color: "#ff5ca8",
     kicker: "Live scenes",
     title: "Backgrounds that breathe.",
-    body: `${SCENES.length} animated scenes drawn in code, from a black hole to northern lights. They move in the preview and loop seamlessly in GIF and MP4.`,
+    body: `${SCENES.length} animated scenes drawn in code, from a black hole to northern lights. Turn on Live and the scene moves while your code stays still, looping seamlessly in GIF and MP4.`,
     chips: ["Animated", "Seamless loops", "Light & dark"],
   },
   {
@@ -172,8 +167,8 @@ const CHAPTERS: Chapter[] = [
     color: "#ff7a45",
     kicker: "Animated code",
     title: "Code that types itself.",
-    body: "Your solution types out line by line, then morphs into the next version, from brute force to the real thing. Export as MP4 or GIF.",
-    chips: ["Typing", "Morph", "MP4", "GIF"],
+    body: "Turn on Animate and your solution types itself out, character by character. Add Live and the scene moves behind it too.",
+    chips: ["Typing", "Your speed", "MP4", "GIF"],
   },
   {
     key: "carousel",
@@ -489,7 +484,6 @@ export default function FeatureReel() {
       const jobs: [string, string][] = [
         [CODE, "tokyo-night"],
         ...STYLE_CYCLE.map(([th]) => [CODE, th] as [string, string]),
-        [CODE_NAIVE, "tokyo-night"],
         [CODE_LONG, "tokyo-night"],
       ];
       const results = await Promise.all(jobs.map(([code, theme]) => highlight(code, "cpp", theme)));
@@ -498,11 +492,10 @@ export default function FeatureReel() {
       jobs.forEach(([code, theme], i) => hls.set(`${theme}|${code}`, results[i]));
 
       const animBase = settings({ background: { kind: "gradient", id: "sunset" }, filename: "lower_bound.cpp" });
-      anim = prepare([hlFor(CODE_NAIVE, "tokyo-night"), hlFor(CODE, "tokyo-night")], [CODE_NAIVE, CODE], animBase, fontStack("jetbrains"), {
+      anim = prepare([hlFor(CODE, "tokyo-night")], [CODE], animBase, fontStack("jetbrains"), {
         ...ANIM_DEFAULTS,
         speed: 55,
-        hold: 1.4,
-        morph: 1,
+        hold: 2,
       });
       const longS = settings({ code: CODE_LONG, filename: "segtree.cpp", background: { kind: "gradient", id: "candy" }, width: "auto" });
       deckBase = { hl: hlFor(CODE_LONG, "tokyo-night"), s: longS, fontStack: fontStack("jetbrains") };

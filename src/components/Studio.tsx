@@ -377,6 +377,45 @@ export default function Studio() {
     }
   };
 
+  // Phones and tablets can hand the file straight to X, WhatsApp, LinkedIn and so on.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    try {
+      const probe = new File([new Uint8Array(1)], "a.png", { type: "image/png" });
+      setCanShare(matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [probe] }));
+    } catch {
+      setCanShare(false);
+    }
+  }, []);
+  /** A finished file waiting for a tap: browsers only open the share sheet right after one. */
+  const [toShare, setToShare] = useState<File | null>(null);
+
+  const shareFile = async (file: File) => {
+    try {
+      await navigator.share({ files: [file] });
+      setToShare(null);
+    } catch (e) {
+      const name = e instanceof Error ? e.name : "";
+      if (name === "AbortError") return; // they closed the share sheet
+      if (name === "NotAllowedError" && !toShare) return setToShare(file); // the tap ran out: ask for a new one
+      setToShare(null);
+      download(file, file.name);
+      notify("Couldn't open sharing, so it was saved instead", false);
+    }
+  };
+
+  const shareImage = async () => {
+    setBusy(true);
+    try {
+      const blob = await pngBlob();
+      await shareFile(new File([blob], `${baseName}.png`, { type: "image/png" }));
+    } catch {
+      notify("Couldn't make the image", false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveSvg = () => {
     if (!input) return;
     const name = `${baseName}.svg`;
@@ -406,7 +445,7 @@ export default function Studio() {
     }
   };
 
-  const runExport = async (kind: "mp4" | "gif") => {
+  const runExport = async (kind: "mp4" | "gif", share = false) => {
     if (!prep || exporting) return;
     setPlaying(false);
     const ac = new AbortController();
@@ -431,6 +470,10 @@ export default function Studio() {
           blob = await exportWebm(prep, scale, FPS, (d, t) => setExporting({ label: "WebM", done: d, total: t }), ac.signal);
         }
       } else blob = await exportWebm(prep, scale, FPS, onProgress, ac.signal);
+      if (share) {
+        const file = new File([blob], `${baseName}.${ext}`, { type: blob.type });
+        if (navigator.canShare?.({ files: [file] })) return setToShare(file);
+      }
       download(blob, `${baseName}.${ext}`);
       notify(`Saved ${baseName}.${ext} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`);
       celebrate(`${ext.toUpperCase()} exported`);
@@ -452,7 +495,7 @@ export default function Studio() {
       const typing = el?.closest("input, textarea, select");
       // Someone moving around with the keyboard presses Space to use the focused button.
       const onButton = el?.closest("button, a")?.matches(":focus-visible");
-      const blocked = carousel || !!exporting;
+      const blocked = carousel || !!exporting || !!toShare;
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (e.repeat || blocked) return; // holding the keys saves one file, not many
@@ -563,9 +606,22 @@ export default function Studio() {
           >
             <FramesIcon /> Frames
           </a>
-          <button type="button" className="btn btn-icon h-10 w-10" onClick={copyLink} title="Copy share link" aria-label="Copy share link">
-            <LinkIcon />
-          </button>
+          {canShare ? (
+            <button
+              type="button"
+              className="btn btn-icon h-10 w-10"
+              onClick={() => (animating ? runExport("mp4", true) : shareImage())}
+              disabled={animating ? !prep || !!exporting : !stillReady || busy}
+              title={animating ? "Share video" : "Share image"}
+              aria-label={animating ? "Share video" : "Share image"}
+            >
+              <ShareIcon />
+            </button>
+          ) : (
+            <button type="button" className="btn btn-icon h-10 w-10" onClick={copyLink} title="Copy share link" aria-label="Copy share link">
+              <LinkIcon />
+            </button>
+          )}
           <ExportMenu
             animating={animating}
             scale={scale}
@@ -576,15 +632,17 @@ export default function Studio() {
             shortLabel={animating ? "Export" : "Copy"}
             shortcut={animating ? "Ctrl/Cmd + S" : "Ctrl/Cmd + Shift + C"}
             onPrimary={() => (animating ? runExport("mp4") : copyImage())}
-            items={
-              animating
+            items={[
+              ...(animating
                 ? [{ label: "GIF (looping)", hint: "up to 1.5x size", onClick: () => runExport("gif") }]
                 : [
                     { label: "Export PNG", hint: "Ctrl/Cmd + S", onClick: savePng },
                     { label: "Export SVG", hint: "sharp at any size", onClick: saveSvg },
                     { label: "Carousel", hint: "slides for LinkedIn / X", onClick: () => setCarousel(true) },
-                  ]
-            }
+                  ]),
+              // the Share button takes this one's place in the top bar
+              ...(canShare ? [{ label: "Copy link", hint: "opens this exact setup", onClick: copyLink }] : []),
+            ]}
           />
         </div>
       </header>
@@ -826,6 +884,38 @@ export default function Studio() {
             <div className="mt-5 flex justify-end">
               <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* the file is ready: one tap opens the phone's share sheet */}
+      {toShare && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(11,10,15,0.72)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Ready to share">
+          <div className="card w-[min(420px,calc(100vw-32px))] p-6">
+            <p className="eyebrow">Ready to share</p>
+            <p className="display mt-3 text-[26px]">Your {toShare.type.startsWith("video") ? "video" : "image"} is done</p>
+            <p className="mt-2 truncate font-mono text-[12.5px] text-[var(--muted)]">
+              {toShare.name} · {(toShare.size / 1024 / 1024).toFixed(1)} MB
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" autoFocus className="btn btn-ac col-span-2 h-11 justify-center" onClick={() => shareFile(toShare)}>
+                <ShareIcon /> Share
+              </button>
+              <button
+                type="button"
+                className="btn justify-center"
+                onClick={() => {
+                  download(toShare, toShare.name);
+                  notify(`Saved ${toShare.name}`);
+                  setToShare(null);
+                }}
+              >
+                Save
+              </button>
+              <button type="button" className="btn justify-center" onClick={() => setToShare(null)}>
+                Close
               </button>
             </div>
           </div>
@@ -1129,6 +1219,15 @@ function CopyIcon() {
     <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
       <rect x="5" y="5" width="9" height="9" rx="2" />
       <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+      <path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12" />
     </svg>
   );
 }
