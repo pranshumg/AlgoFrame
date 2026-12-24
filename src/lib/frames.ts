@@ -632,10 +632,15 @@ const ALL_FRAMES: FrameDef[] = [
         // padlock
         o.push({ t: "rect", x: ux + 13, y: y + 25, w: 8, h: 7, r: 1.5, fill: GREEN });
         o.push({ t: "path", d: `M${ux + 14.5},${y + 25.5}V${y + 23}A2.5,2.5 0 0 1 ${ux + 19.5},${y + 23}V${y + 25.5}`, stroke: GREEN, sw: 1.4 });
-        const host = "algoframe.pranshumg.dev/";
-        const hw = c.measure(host, 12, 500, true);
-        const file = fit(c, c.title || "main", 12, 600, uw - hw - 46, true);
-        o.push({ t: "text", x: ux + 30, y: y + 26, text: host, size: 12, weight: 500, mono: true, fill: c.hl.fg, opacity: 0.45, align: "left" });
+        // In a narrow window the address doesn't fit, so only the file name shows.
+        const room = uw - 30 - 14;
+        const title = c.title || "main";
+        const site = "algoframe.pranshumg.dev/";
+        const siteW = c.measure(site, 12, 500, true);
+        const host = siteW + Math.min(48, c.measure(title, 12, 600, true)) <= room ? site : "";
+        const hw = host ? siteW : 0;
+        const file = fit(c, title, 12, 600, room - hw, true);
+        if (host) o.push({ t: "text", x: ux + 30, y: y + 26, text: host, size: 12, weight: 500, mono: true, fill: c.hl.fg, opacity: 0.45, align: "left" });
         o.push({ t: "text", x: ux + 30 + hw, y: y + 26, text: file, size: 12, weight: 600, mono: true, fill: c.hl.fg, opacity: 0.85, align: "left" });
         // menu
         [0, 1, 2].forEach((i) =>
