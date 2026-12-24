@@ -31,7 +31,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
 
 1. Open **[the studio](https://algoframe.pranshumg.dev/studio)** and paste your solution. The language is picked from the filename.
 2. Pick a **frame**, a **theme** and a **background**: a gradient, a live scene, a solid colour or transparent.
-3. Press **Ctrl / Cmd + S** for a PNG, or switch to **Animate** for an MP4 or GIF.
+3. Press **Copy image** and paste it anywhere, or turn on **Live** or **Animate** for an MP4 or GIF.
 
 That's it. No account, no upload, no watermark unless you add your own.
 
@@ -44,7 +44,7 @@ That's it. No account, no upload, no watermark unless you add your own.
 | **26 themes** | Tokyo Night, Dracula, One Dark Pro, Catppuccin, GitHub, black & white and more, highlighted by Shiki | [try →](https://algoframe.pranshumg.dev/studio) |
 | **24 languages** | C++, Python, Java, Rust, Go, TypeScript and more, picked automatically from the filename | [try →](https://algoframe.pranshumg.dev/studio) |
 | **8 code fonts** | JetBrains Mono, Fira Code, IBM Plex Mono, Space Mono and more, all self-hosted | [try →](https://algoframe.pranshumg.dev/studio) |
-| **Animate mode** | Your code types itself out, exported as MP4 or a looping GIF | [try →](https://algoframe.pranshumg.dev/studio) |
+| **Live and Animate** | **Live** moves the scene, **Animate** types your code out. Use one or both, exported as MP4 or a looping GIF | [try →](https://algoframe.pranshumg.dev/studio) |
 | **Problem cards** | Paste a Codeforces, LeetCode, AtCoder or CodeChef link and get the name, rating and tags above your code | [try →](https://algoframe.pranshumg.dev/studio) |
 | **Carousels** | Split long code into slides: a PDF for LinkedIn, or a zip of PNGs for X and Instagram | [try →](https://algoframe.pranshumg.dev/studio) |
 
@@ -121,10 +121,10 @@ Every frame is drawn live with your theme and font, so it always matches your co
 
 | What | How |
 | --- | --- |
-| **PNG** at 1×, 2× or 4× | Export button, or **Ctrl / Cmd + S** |
+| **PNG** at 1×, 2× or 4× | In the menu next to Copy, or **Ctrl / Cmd + S** |
 | **SVG** | Sharp at any size |
-| **Copy image** | **Ctrl / Cmd + Shift + C**, then paste anywhere |
-| **MP4 / GIF** | Animate mode, with the scene looping |
+| **Copy image** | The main button, or **Ctrl / Cmd + Shift + C** |
+| **MP4 / GIF** | Turn on **Live**, **Animate** or both |
 | **Carousel** | PDF for LinkedIn, or a zip of PNGs |
 | **Share link** | The link holds your code and settings, so anyone who opens it sees the same image |
 | **Presets** | Save a style and reuse it in one click |

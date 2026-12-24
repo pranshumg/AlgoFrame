@@ -11,7 +11,7 @@ import { fontStack } from "@/lib/options";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, drawFrame, type RenderInput, clearAll } from "@/lib/render";
-import { DEFAULTS, decodeSettings, encodeSettings, type Settings } from "@/lib/store";
+import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { firstLines } from "@/lib/annotate";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
@@ -234,8 +234,11 @@ export default function SceneGallery() {
     };
   }, [input]);
 
-  const hrefFor = (id: SceneId) =>
-    `/studio#s=${encodeSettings({ ...DEFAULTS, ...(base ?? {}), background: { kind: "scene", id }, liveBg: true } as Settings)}`;
+  // A scene picked here opens in the studio with Live on, moving just like it does on this page.
+  const hrefFor = (id: SceneId) => {
+    const s = { ...DEFAULTS, ...(base ?? {}), background: { kind: "scene", id } } as Settings;
+    return `/studio#s=${encodeSettings({ ...s, ...motionPatch(s, true, motionOf(s).typing) })}`;
+  };
 
 
   return (

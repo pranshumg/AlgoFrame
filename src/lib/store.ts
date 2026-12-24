@@ -122,7 +122,11 @@ type Store = Settings & {
 export const useStore = create<Store>((set) => ({
   ...DEFAULTS,
   set: (patch) => set(patch),
-  applyStyle: (s) => set(sanitize(s)),
+  // A preset changes the look. What moves stays as the Live and Animate buttons say.
+  applyStyle: (s) => {
+    const { liveBg: _l, anim: _a, ...look } = sanitize(s);
+    set(look);
+  },
 }));
 
 export function pickSettings(s: Settings): Settings {
@@ -153,6 +157,20 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
   } catch {
     return null;
   }
+}
+
+/** The Live and Animate buttons, worked out from the settings. Both off is a still image. */
+export function motionOf(s: Settings): { live: boolean; typing: boolean } {
+  const on = s.mode === "animate";
+  return { live: on && s.liveBg && s.background.kind === "scene", typing: on && s.anim.typing };
+}
+
+/** The settings that turn Live and Animate on or off. */
+export function motionPatch(s: Settings, live: boolean, typing: boolean): Partial<Settings> {
+  const was = motionOf(s).typing;
+  // With still code the hold is the whole video, so it needs a longer one than after typing.
+  const hold = typing ? (was ? s.anim.hold : ANIM_DEFAULTS.hold) : [3, 5, 8, 10].includes(s.anim.hold) ? s.anim.hold : 5;
+  return { mode: live || typing ? "animate" : "image", liveBg: live, anim: { ...s.anim, typing, hold } };
 }
 
 /** Keeps only valid settings from a share link or a saved preset; anything unknown is dropped. */

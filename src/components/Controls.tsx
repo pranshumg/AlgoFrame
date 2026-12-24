@@ -110,22 +110,8 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
           >
             All scenes →
           </a>
-          {bg.kind === "scene" && (
-            <span className="ml-auto flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
-              <span className={`h-1.5 w-1.5 rounded-full ${s.liveBg ? "pulse-dot bg-[var(--ac)]" : "bg-[var(--faint)]"}`} />
-              {s.liveBg ? "Live" : "Still"}
-            </span>
-          )}
         </div>
         <SceneTiles />
-        {bg.kind === "scene" && (
-          <div className="rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--panel-2)] px-3 py-2.5">
-            <Toggle label="Live motion" checked={s.liveBg} onChange={(liveBg) => s.set({ liveBg })} />
-            <p className="mt-1 text-[11.5px] leading-snug text-[var(--muted)]">
-              Moves in the preview and in GIF / video exports (Animate). PNG and SVG save a still.
-            </p>
-          </div>
-        )}
         <div className="grid grid-cols-2 gap-2">
           <label className={`${chip(bg.kind === "solid")} cursor-pointer`} title="Solid colour">
             <input
@@ -185,7 +171,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         <WatermarkOptions />
       </Section>
 
-      {s.mode === "image" && <HighlightsSection />}
+      {!(s.mode === "animate" && s.anim.typing) && <HighlightsSection />}
       </Group>
 
       <Group id="presets" n={num(4)} title="Presets">
@@ -669,40 +655,61 @@ function HighlightsSection() {
   );
 }
 
-/** Animation: the code types itself out, then stays on screen for a moment. */
+/** Animation: the code types itself out, or stays still while the scene behind it moves. */
 function AnimationSection() {
   const s = useStore();
   const a = s.anim;
-  const set = (patch: Partial<typeof a>) => s.set({ anim: { ...a, ...patch, typing: true } });
+  const set = (patch: Partial<typeof a>) => s.set({ anim: { ...a, ...patch } });
   return (
     <Section>
-      <div className="space-y-1.5">
-        <Label>Typing speed</Label>
-        <Segmented
-          ariaLabel="Typing speed"
-          value={a.speed}
-          onChange={(speed) => set({ speed })}
-          options={[
-            { value: 30, label: "Slow" },
-            { value: 60, label: "Normal" },
-            { value: 120, label: "Fast" },
-          ]}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Pause at the end</Label>
-        <Segmented
-          ariaLabel="Pause at the end"
-          value={a.hold}
-          onChange={(hold) => set({ hold })}
-          options={[
-            { value: 1, label: "1s" },
-            { value: 1.6, label: "1.6s" },
-            { value: 2.5, label: "2.5s" },
-            { value: 4, label: "4s" },
-          ]}
-        />
-      </div>
+      {a.typing ? (
+        <>
+          <div className="space-y-1.5">
+            <Label>Typing speed</Label>
+            <Segmented
+              ariaLabel="Typing speed"
+              value={a.speed}
+              onChange={(speed) => set({ speed })}
+              options={[
+                { value: 30, label: "Slow" },
+                { value: 60, label: "Normal" },
+                { value: 120, label: "Fast" },
+              ]}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Pause at the end</Label>
+            <Segmented
+              ariaLabel="Pause at the end"
+              value={a.hold}
+              onChange={(hold) => set({ hold })}
+              options={[
+                { value: 1, label: "1s" },
+                { value: 1.6, label: "1.6s" },
+                { value: 2.5, label: "2.5s" },
+                { value: 4, label: "4s" },
+              ]}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="space-y-1.5">
+            <Label>Video length</Label>
+            <Segmented
+              ariaLabel="Video length"
+              value={a.hold}
+              onChange={(hold) => set({ hold })}
+              options={[
+                { value: 3, label: "3s" },
+                { value: 5, label: "5s" },
+                { value: 8, label: "8s" },
+                { value: 10, label: "10s" },
+              ]}
+            />
+          </div>
+        </>
+      )}
     </Section>
   );
 }

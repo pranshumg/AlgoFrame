@@ -8,25 +8,19 @@ import { Select } from "./ui";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
-import { clearMeasureCache, drawBackground, drawForeground, drawFrame, layout, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
+import { clearMeasureCache, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
-import { DEFAULTS, decodeSettings, encodeSettings, pickSettings, useStore } from "@/lib/store";
+import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, pickSettings, useStore, type Background } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
 import { motionPaused } from "@/lib/motion";
 
 type Scale = 1 | 2 | 4;
-type Mode = "image" | "animate";
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2];
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 2;
-const MODES: { value: Mode; label: string }[] = [
-  { value: "image", label: "Image" },
-  { value: "animate", label: "▶ Animate" },
-];
-
 const FPS = 30;
 
 export default function Studio() {
@@ -98,11 +92,10 @@ export default function Studio() {
     if (l && l !== settings.lang) useStore.getState().set({ lang: l });
   }, [settings.filename, settings.autoLang, settings.lang]);
 
-  // The animation types out exactly the code in the editor (one version, no steps).
+  // The animation shows exactly the code in the editor (one version, no steps).
   useEffect(() => {
     if (!animating) return;
-    if (store.steps.length !== 1 || store.steps[0] !== store.code || !store.anim.typing)
-      store.set({ steps: [store.code], anim: { ...store.anim, typing: true } });
+    if (store.steps.length !== 1 || store.steps[0] !== store.code) store.set({ steps: [store.code] });
     if (active !== 0) setActive(0);
   }, [animating, store, active]);
 
@@ -178,49 +171,6 @@ export default function Studio() {
     };
   }, [input, settings.font, animating]);
 
-  // 6a. Live scene backgrounds keep moving in the still preview. The window and code are drawn
-  // once and reused; only the scene is repainted each frame. (Glass blurs the moving scene,
-  // so then the whole image is redrawn, a little less often.) Exports stay still.
-  useEffect(() => {
-    if (animating || !input || input.s.background.kind !== "scene" || !input.s.liveBg) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    let last = 0;
-    const start = performance.now();
-    const L = layout(input);
-    const glass = usesGlass(input);
-    const gap = glass ? 50 : 33;
-    let fg: HTMLCanvasElement | null = null;
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (motionPaused()) return;
-      if (now - last < gap) return;
-      last = now;
-      const c = canvasRef.current;
-      if (!c || document.hidden) return;
-      const dpr = safeScale(L.W, L.H, Math.max(2, Math.min(3, window.devicePixelRatio || 1)));
-      const w = Math.round(L.W * dpr), h = Math.round(L.H * dpr);
-      if (c.width !== w || c.height !== h) return; // wait for the still render to size the canvas
-      const ctx = c.getContext("2d")!;
-      const frame = { ...input, time: (now - start) / 1000, loop: 12 };
-      if (glass) return drawFrame(ctx, frame, L, dpr);
-      if (!fg || fg.width !== w || fg.height !== h) {
-        fg = document.createElement("canvas");
-        fg.width = w;
-        fg.height = h;
-        const f = fg.getContext("2d")!;
-        f.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawForeground(f, input, L);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawBackground(ctx, frame, L.W, L.H);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(fg, 0, 0);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [input, animating]);
-
   // 6b. Prepare the animation whenever its steps or look change.
   useEffect(() => {
     if (!animating || !hls || hls.length !== store.steps.length) return;
@@ -229,7 +179,8 @@ export default function Studio() {
       if (await ensureFont(settings.font)) clearMeasureCache();
       if (cancelled) return;
       setPrep(
-        prepare(hls, store.steps, settings, fontStack(settings.font), settings.anim, settings.problem.enabled ? settings.problem : undefined),
+        prepare(hls, store.steps, settings, fontStack(settings.font), settings.anim, settings.problem.enabled ? settings.problem : undefined,
+          highlightInputs(settings.highlights, settings.dimOthers, hls[0].lines.length)),
       );
     })();
     return () => {
@@ -274,14 +225,17 @@ export default function Studio() {
     }
     let raf = 0;
     let last = performance.now();
+    // Scenes drift slowly, so behind still code they need fewer frames (fewer still with glass).
+    const gap = !prep.still ? 0 : usesGlass(prep.steps[0].inp) ? 48 : 31;
     const loop = (now: number) => {
-      if (motionPaused()) {
+      if (motionPaused() || now - last < gap) {
         raf = requestAnimationFrame(loop);
         return;
       }
       let t = timeRef.current + (now - last) / 1000;
       last = now;
-      if (t > prep.duration + 0.4) t = 0; // short pause at the end, then loop
+      // Typed code pauses briefly at the end; a still one loops at once, so the scene never freezes.
+      if (t > prep.duration + (settings.anim.typing ? 0.4 : 0)) t = 0;
       timeRef.current = t;
       drawAt(Math.min(t, prep.duration));
       setTime(t);
@@ -289,7 +243,20 @@ export default function Studio() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [animating, prep, playing, drawAt]);
+  }, [animating, prep, playing, drawAt, settings.anim.typing]);
+
+  // Turning Live or Animate on plays from the start, so you see at once what it does.
+  const { live, typing: typed } = motionOf(settings);
+  useEffect(() => {
+    timeRef.current = 0;
+    setTime(0);
+    setPlaying((live || typed) && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, [live, typed]);
+
+  // A background that can't move turns Live off by itself. With Animate off too, it's a still image.
+  useEffect(() => {
+    if (animating && !live && !typed) store.set({ mode: "image" });
+  }, [animating, live, typed, store]);
 
   // While editing (paused), show the step being edited. Pausing alone doesn't move the playhead.
   const playingRef = useRef(playing);
@@ -425,7 +392,7 @@ export default function Studio() {
       notify("Image copied to clipboard");
       celebrate("Copied to clipboard");
     } catch {
-      notify("Your browser blocked copying images. Use Export instead.", false);
+      notify("Your browser blocked copying images. Use Export PNG in the menu next to Copy.", false);
     }
   };
 
@@ -538,11 +505,22 @@ export default function Studio() {
     el.style.setProperty("--sy", "-999px");
   };
 
-  const switchMode = (mode: Mode) => {
-    setPlaying(false);
-    setActive(0);
-    store.set({ mode });
+  // Live needs a scene. Without one it brings Synthwave, and turning it off gives your background back.
+  const beforeLive = useRef<{ from: Background; to: Background } | null>(null);
+  const toggleLive = () => {
+    const patch = motionPatch(settings, !live, typed);
+    if (!live && settings.background.kind !== "scene") {
+      const to: Background = { kind: "scene", id: "outrun" };
+      beforeLive.current = { from: settings.background, to };
+      patch.background = to;
+      notify("Added the Synthwave scene. Pick any other under Canvas.");
+    } else if (live) {
+      if (beforeLive.current?.to === settings.background) patch.background = beforeLive.current.from;
+      beforeLive.current = null;
+    }
+    store.set(patch);
   };
+  const toggleAnimate = () => store.set(motionPatch(settings, live, !typed));
   // A new look (not just new code) replays the stage's little "render" flash.
   const lookKey = `${settings.frame}|${settings.theme}|${JSON.stringify(settings.background)}|${settings.glass}|${settings.font}|${settings.padding}`;
   const glowColors = (() => {
@@ -571,7 +549,7 @@ export default function Studio() {
         </div>
 
         <div className="hidden md:block">
-          <ModeSwitch value={store.mode} onChange={switchMode} />
+          <MotionButtons live={live} typing={typed} onLive={toggleLive} onTyping={toggleAnimate} />
         </div>
 
         <div className="flex items-center justify-end gap-2">
@@ -594,14 +572,16 @@ export default function Studio() {
             actual={Math.round(exportK * 10) / 10}
             setScale={setScale}
             disabled={animating ? !prep || !!exporting : !stillReady || busy}
-            primaryLabel={animating ? (supportsMp4() || typeof window === "undefined" ? "Export MP4" : "Export WebM") : "Export PNG"}
-            onPrimary={() => (animating ? runExport("mp4") : savePng())}
+            primaryLabel={animating ? (supportsMp4() || typeof window === "undefined" ? "Export MP4" : "Export WebM") : "Copy image"}
+            shortLabel={animating ? "Export" : "Copy"}
+            shortcut={animating ? "Ctrl/Cmd + S" : "Ctrl/Cmd + Shift + C"}
+            onPrimary={() => (animating ? runExport("mp4") : copyImage())}
             items={
               animating
                 ? [{ label: "GIF (looping)", hint: "up to 1.5x size", onClick: () => runExport("gif") }]
                 : [
-                    { label: "SVG", hint: "sharp at any size", onClick: saveSvg },
-                    { label: "Copy image", hint: "Ctrl/Cmd + Shift + C", onClick: copyImage },
+                    { label: "Export PNG", hint: "Ctrl/Cmd + S", onClick: savePng },
+                    { label: "Export SVG", hint: "sharp at any size", onClick: saveSvg },
                     { label: "Carousel", hint: "slides for LinkedIn / X", onClick: () => setCarousel(true) },
                   ]
             }
@@ -635,11 +615,11 @@ export default function Studio() {
           <div className="relative z-10 flex items-center justify-between gap-3 px-3 pt-3 sm:px-4 sm:pt-4">
             <div className="glass-pill flex min-w-0 items-center gap-2.5 font-mono text-[11.5px] text-[var(--muted)]">
               <span className="flex items-center gap-1.5 rounded-full bg-[rgba(62,230,138,0.14)] px-2 py-0.5 font-bold text-[var(--ac)]">
-                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> {animating ? (playing ? "playing" : "paused") : "live"}
+                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> {animating ? (playing ? "playing" : "paused") : "still"}
               </span>
               {frame ? (
                 <>
-                  <span className="text-[var(--text)]">
+                  <span className="text-[var(--text)] max-[419px]:hidden">
                     {exportW}×{exportH}
                   </span>
                   {!animating && layoutInfo && (
@@ -651,11 +631,11 @@ export default function Studio() {
                   )}
                 </>
               ) : (
-                <span>compiling…</span>
+                <span className="max-[419px]:hidden">compiling…</span>
               )}
             </div>
             <div className="md:hidden">
-              <ModeSwitch value={store.mode} onChange={switchMode} compact />
+              <MotionButtons live={live} typing={typed} onLive={toggleLive} onTyping={toggleAnimate} compact />
             </div>
             <div className="glass-pill hidden items-center gap-1.5 md:flex">
               {frame && (
@@ -677,7 +657,8 @@ export default function Studio() {
                   </button>
                 </div>
               )}
-              {!animating && (
+              {/* the top bar, with its Copy button, is covered in full screen */}
+              {!animating && full && (
                 <button type="button" className="stage-tool" onClick={copyImage} disabled={!stillReady} title="Copy image" aria-label="Copy image">
                   <CopyIcon />
                 </button>
@@ -896,7 +877,7 @@ function Player({
   const dur = prep?.duration ?? 0;
   const t = Math.min(time, dur);
   const seg = prep ? segmentAt(prep, t) : null;
-  const label = !seg ? "" : seg.kind === "type" ? "typing…" : "done";
+  const label = !seg ? "" : seg.kind === "type" ? "typing…" : prep?.still ? "live scene" : "done";
   return (
     <div className="pointer-events-auto flex w-full max-w-[640px] items-center gap-3 rounded-[14px] border-[1.5px] border-[var(--line-2)] bg-[rgba(21,18,29,0.94)] px-2.5 py-2 font-mono text-[11.5px] text-[var(--muted)] shadow-[0_3px_0_0_#000] backdrop-blur">
       <button
@@ -1162,28 +1143,43 @@ function LinkIcon() {
 
 /* ---------------------------------------------------------------- top bar pieces */
 
-/** Image / Animate switch with a sliding pill. */
-function ModeSwitch({ value, onChange, compact }: { value: Mode; onChange: (m: Mode) => void; compact?: boolean }) {
-  const i = value === "image" ? 0 : 1;
+/** Two on/off buttons: Live moves the scene, Animate types the code. Both off is a still image. */
+function MotionButtons({
+  live,
+  typing,
+  onLive,
+  onTyping,
+  compact,
+}: {
+  live: boolean;
+  typing: boolean;
+  onLive: () => void;
+  onTyping: () => void;
+  compact?: boolean;
+}) {
+  const items = [
+    { label: "Live", on: live, onClick: onLive, icon: <LiveIcon />, tip: "Move the background scene" },
+    { label: "Animate", on: typing, onClick: onTyping, icon: <PlayIcon />, tip: "Type the code out" },
+  ];
   return (
-    <div role="radiogroup" aria-label="Mode" className={`relative grid ${compact ? "w-[176px]" : "w-[236px]"} grid-cols-2 rounded-full border border-[var(--line-2)] bg-[var(--ink-2)] p-1`}>
-      <span
-        className="absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-[var(--text)] shadow-[0_4px_14px_-4px_rgba(243,239,249,0.5)] transition-transform duration-300 ease-out"
-        style={{ transform: `translateX(${i * 100}%)`, left: 4 }}
-      />
-      {MODES.map((m, k) => (
+    <div role="group" aria-label="Motion" className={`flex ${compact ? "gap-1.5" : "gap-2"}`}>
+      {items.map((it) => (
         <button
-          key={m.value}
+          key={it.label}
           type="button"
-          role="radio"
-          aria-checked={value === m.value}
-          onClick={() => onChange(m.value)}
-          className={`relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors ${
-            i === k ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--text)]"
+          aria-pressed={it.on}
+          title={`${it.tip} (${it.on ? "on" : "off"})`}
+          onClick={it.onClick}
+          className={`flex items-center justify-center gap-1.5 rounded-full border-[1.5px] font-semibold transition-colors ${
+            compact ? "h-9 px-3 text-[12.5px]" : "h-10 min-w-[108px] px-4 text-[13px]"
+          } ${
+            it.on
+              ? "border-[var(--text)] bg-[var(--text)] text-[var(--ink)]"
+              : "border-[var(--line-2)] bg-[var(--ink-2)] text-[var(--muted)] hover:text-[var(--text)]"
           }`}
         >
-          {m.value === "image" ? <ImageIcon /> : <PlayIcon />}
-          {m.value === "image" ? "Image" : "Animate"}
+          {it.icon}
+          {it.label}
         </button>
       ))}
     </div>
@@ -1198,6 +1194,8 @@ function ExportMenu({
   setScale,
   disabled,
   primaryLabel,
+  shortLabel,
+  shortcut,
   onPrimary,
   items,
 }: {
@@ -1208,6 +1206,9 @@ function ExportMenu({
   setScale: (s: Scale) => void;
   disabled: boolean;
   primaryLabel: string;
+  /** For phones */
+  shortLabel: string;
+  shortcut: string;
   onPrimary: () => void;
   items: { label: string; hint: string; onClick: () => void }[];
 }) {
@@ -1233,10 +1234,12 @@ function ExportMenu({
         className="btn btn-ac btn-shine h-10 rounded-r-none pr-3"
         onClick={onPrimary}
         disabled={disabled}
-        title={`${primaryLabel} (Ctrl/Cmd + S)`}
+        title={`${primaryLabel} (${shortcut})`}
+        aria-label={primaryLabel}
       >
-        <DownloadIcon /> <span className="hidden sm:inline">{primaryLabel}</span>
-        <span className="rounded-[5px] bg-[rgba(11,10,15,0.15)] px-1.5 py-0.5 font-mono text-[11px]">{actual}x</span>
+        {animating ? <DownloadIcon /> : <CopyIcon />} <span className="hidden sm:inline">{primaryLabel}</span>
+        <span className="sm:hidden">{shortLabel}</span>
+        <span className="hidden rounded-[5px] bg-[rgba(11,10,15,0.15)] px-1.5 sm:inline py-0.5 font-mono text-[11px]">{actual}x</span>
       </button>
       <button
         type="button"
@@ -1293,15 +1296,15 @@ function ExportMenu({
   );
 }
 
-function ImageIcon() {
+function LiveIcon() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <circle cx="9" cy="10" r="1.6" />
-      <path d="m21 16-5-5-9 9" />
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
+      <path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.4 4.4a10.8 10.8 0 0 0 0 15.2M19.6 4.4a10.8 10.8 0 0 1 0 15.2" />
     </svg>
   );
 }
+
 function PlayIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

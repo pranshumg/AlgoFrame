@@ -12,12 +12,14 @@ import {
   CARD_GAP,
   drawProblemCard,
   drawBackground,
+  drawForeground,
   drawGlyphs,
   drawWatermark,
   drawWindow,
   layout,
   placeGlyphs,
   textWidth,
+  usesGlass,
   type Glyph,
   type Layout,
   type RenderInput,
@@ -42,6 +44,8 @@ export type Prepared = {
   H: number;
   fontStack: string;
   typeChars: number; // characters typed in the opening
+  still: boolean; // the code never moves, only the scene behind it
+  fg?: HTMLCanvasElement; // still code, drawn once and reused for every frame
   typeRevealAt: number[]; // for each glyph of step 0: chars typed before it appears
 };
 
@@ -189,9 +193,11 @@ export function prepare(
   fontStack: string,
   anim: AnimSettings,
   problem?: ProblemCard,
+  /** Highlights and notes, drawn when the code stays still. */
+  marks?: Partial<RenderInput>,
 ): Prepared {
   const raw = hls.map((hl, i) => {
-    const inp: RenderInput = { hl, s: { ...base, code: codes[i] }, fontStack, problem };
+    const inp: RenderInput = { hl, s: { ...base, code: codes[i] }, fontStack, problem, ...(anim.typing ? {} : marks) };
     const L = layout(inp);
     return { inp, L, glyphs: placeGlyphs(inp, L) };
   });
@@ -233,7 +239,7 @@ export function prepare(
     push({ kind: "hold", step: i, start: t, end: t + anim.hold });
   }
 
-  return { steps, transitions, segments, duration: t, W, H, fontStack, typeChars: chars, typeRevealAt };
+  return { steps, transitions, segments, duration: t, W, H, fontStack, typeChars: chars, typeRevealAt, still: segments.length === 1 };
 }
 
 export function segmentAt(P: Prepared, t: number): Segment {
@@ -259,6 +265,23 @@ export function drawAnimFrame(ctx: CanvasRenderingContext2D, P: Prepared, t: num
   const seg = segmentAt(P, t);
   const first = P.steps[0];
   drawBackground(ctx, { ...first.inp, time: t, loop: P.duration }, P.W, P.H);
+
+  if (P.still) {
+    // Glass blurs what's behind it, so it has to be redrawn whenever the scene moves.
+    if (usesGlass(first.inp)) return drawForeground(ctx, first.inp, first.L);
+    const { width, height } = ctx.canvas;
+    if (!P.fg || P.fg.width !== width || P.fg.height !== height) {
+      P.fg = document.createElement("canvas");
+      P.fg.width = width;
+      P.fg.height = height;
+      const f = P.fg.getContext("2d")!;
+      f.setTransform(sx, 0, 0, sy, 0, 0);
+      drawForeground(f, first.inp, first.L);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(P.fg, 0, 0);
+    return;
+  }
 
   if (seg.kind === "hold" || seg.kind === "type") {
     const S = P.steps[seg.step];
