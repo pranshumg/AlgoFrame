@@ -11,6 +11,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
   <img src="https://img.shields.io/badge/live%20scenes-36-3ee68a?style=flat-square&labelColor=0b0a0f" alt="36 live scenes">
   <img src="https://img.shields.io/badge/themes-26-3ee68a?style=flat-square&labelColor=0b0a0f" alt="26 themes">
   <img src="https://img.shields.io/badge/runs-100%25%20in%20your%20browser-3ee68a?style=flat-square&labelColor=0b0a0f" alt="Runs in your browser">
+  <a href="https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe"><img src="https://img.shields.io/badge/VS%20Code-extension-3ee68a?style=flat-square&labelColor=0b0a0f" alt="VS Code extension"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3ee68a?style=flat-square&labelColor=0b0a0f" alt="MIT license"></a>
   <a href="https://github.com/pranshumg/AlgoFrame/stargazers"><img src="https://img.shields.io/github/stars/pranshumg/AlgoFrame?style=flat-square&labelColor=0b0a0f&color=3ee68a" alt="GitHub stars"></a>
 </p>
@@ -34,6 +35,16 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
 3. Press **Copy image** and paste it anywhere, or turn on **Live** or **Animate** for an MP4 or GIF.
 
 That's it. No account, no upload, no watermark unless you add your own.
+
+## VS Code extension
+
+Select your code in VS Code, right-click and choose **Open in AlgoFrame**. The studio opens with your code, file name and language ready.
+
+**[Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe)** ([see how it works](https://algoframe.pranshumg.dev/vscode)), or press **Ctrl / Cmd + P** in VS Code and paste:
+
+```
+ext install pranshumg.algoframe
+```
 
 ## What's inside
 
@@ -129,6 +140,7 @@ Every frame is drawn live with your theme and font, so it always matches your co
 | **Carousel** | PDF for LinkedIn, or a zip of PNGs |
 | **Share link** | The link holds your code and settings, so anyone who opens it sees the same image |
 | **Presets** | Save a style and reuse it in one click |
+| **Post size** | Wide, square, portrait or story, so feeds don't crop your image |
 | **Watermark** | Your handle as a glass badge in any corner |
 
 Line highlights with notes, auto-fit to width, padding and width presets, and line numbers are all in the settings panel.
@@ -196,6 +208,7 @@ npm start
 | `src/components/Studio.tsx` | The studio: editor, live preview and exports. |
 | `src/components/Controls.tsx` | The settings panel. |
 | `src/components/FrameGallery.tsx`, `SceneGallery.tsx` | The Frames and Scenes pages. |
+| `extensions/vscode/` | The VS Code extension. |
 | `src/components/landing/` | The landing page: pixel wordmark, feature reel, scenes wall and more. |
 
 <p align="center">If AlgoFrame made your code look good, <b>give it a star ⭐</b></p>
@@ -204,4 +217,4 @@ npm start
 
 [MIT](LICENSE) © 2026 Pranshu Gupta
 
-<sub>AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.</sub>
+<sub>AlgoFrame is not affiliated with Apple Inc., Google LLC or Microsoft. Mac, MacBook and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC; Visual Studio Code is a trademark of Microsoft.</sub>

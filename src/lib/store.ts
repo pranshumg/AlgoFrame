@@ -4,7 +4,7 @@ import { isScene, RETIRED_SCENES, type SceneId } from "./scenes";
 import { create } from "zustand";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
-import { DEFAULT_CODE, FONTS, LANGUAGES, THEMES } from "./options";
+import { DEFAULT_CODE, FONTS, LANGUAGES, POST_SIZES, THEMES, type PostSize } from "./options";
 import { EMPTY_PROBLEM, PLATFORMS, type ProblemCard } from "./problem";
 
 export type WatermarkPos = "tl" | "tc" | "tr" | "bl" | "bc" | "br";
@@ -80,6 +80,8 @@ export type Settings = {
   steps: string[];
   anim: AnimSettings;
   width: number | "auto";
+  /** Canvas shape for posting (see POST_SIZES) */
+  size: PostSize;
   autoFit: boolean;
 };
 
@@ -111,6 +113,7 @@ export const DEFAULTS: Settings = {
   steps: [],
   anim: ANIM_DEFAULTS,
   width: "auto",
+  size: "auto",
   autoFit: true,
 };
 
@@ -238,6 +241,7 @@ export function sanitize(input: unknown): Partial<Settings> {
     if (typeof out.watermark === "string") out.watermark = out.watermark.slice(0, 60);
     if (Array.isArray(out.steps)) out.steps = (out.steps as string[]).map((x) => x.slice(0, 20000));
     if ("background" in out) out.background = cleanBackground(out.background);
+    if ("size" in out && !POST_SIZES.some((p) => p.id === out.size)) delete out.size;
     if ("frame" in out && !FRAMES.some((f) => f.id === out.frame)) delete out.frame;
     if ("glass" in out) out.glass = typeof out.glass === "number" ? Math.min(90, Math.max(0, Math.round(out.glass))) : 0;
     if ("watermarkPos" in out && !WATERMARK_POSITIONS.includes(out.watermarkPos as WatermarkPos)) delete out.watermarkPos;

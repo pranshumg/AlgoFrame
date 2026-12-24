@@ -10,25 +10,18 @@ import type { Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import {
   clearMeasureCache,
-  drawBackground,
-  drawForeground,
   drawFrame,
   layout,
-  usesGlass,
   type Layout,
   type RenderInput,
- clearAll } from "@/lib/render";
+} from "@/lib/render";
 import { FONTS, THEMES, fontStack } from "@/lib/options";
 import { DEFAULTS, ANIM_DEFAULTS, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM, type ProblemCard } from "@/lib/problem";
 import { highlightInputs } from "@/lib/annotate";
-import { FRAMES, type FrameId } from "@/lib/frames";
-import { SCENES, type SceneId } from "@/lib/scenes";
 import { prepare, drawAnimFrame, type Prepared } from "@/lib/animate";
 import { buildDeck, renderSlide, type Deck } from "@/lib/compose";
 import { motionPaused } from "@/lib/motion";
-
-export const SITE = "algoframe.pranshumg.dev";
 
 /* ------------------------------------------------------------------ content */
 
@@ -69,8 +62,6 @@ int main() {
     cout << st.query(2, 6) << "\\n"; // 18
 }`;
 
-const FRAME_CYCLE: FrameId[] = ["macbook", "terminal", "comic", "polaroid", "gaming", "arcade", "notebook", "glass"];
-const SCENE_CYCLE: SceneId[] = ["blackhole", "aurora", "outrun", "abyss", "neonrain", "holo"];
 const STYLE_CYCLE: [string, string][] = [
   ["tokyo-night", "jetbrains"],
   ["dracula", "fira"],
@@ -102,7 +93,6 @@ const PROBLEMS: ProblemCard[] = [
     tags: ["binary search", "greedy", "math", "sorting"],
   },
 ];
-const SCALES = [1, 2, 4];
 
 type Chapter = {
   key: string;
@@ -114,46 +104,6 @@ type Chapter = {
 };
 
 const CHAPTERS: Chapter[] = [
-  {
-    key: "frames",
-    color: "#8f6dff",
-    kicker: "Frames",
-    title: `${FRAMES.length} frames. One click.`,
-    body: "MacBook, iPhone, terminal, comic, polaroid and more. Swap the frame and the whole image changes character, while your code stays exactly where it is.",
-    chips: ["Devices", "Retro", "Bold", "9:16 phones"],
-  },
-  {
-    key: "scenes",
-    color: "#ff5ca8",
-    kicker: "Live scenes",
-    title: "Backgrounds that breathe.",
-    body: `${SCENES.length} animated scenes drawn in code, from a black hole to northern lights. Turn on Live and the scene moves while your code stays still, looping seamlessly in GIF and MP4.`,
-    chips: ["Animated", "Seamless loops", "Light & dark"],
-  },
-  {
-    key: "style",
-    color: "#59c9ff",
-    kicker: "Themes & fonts",
-    title: `${THEMES.length} themes. ${FONTS.length} fonts.`,
-    body: "Tokyo Night, Dracula, Catppuccin, GitHub Light and a true black & white, highlighted by Shiki, the same engine VS Code uses.",
-    chips: ["Shiki", "Ligatures", "Black & white"],
-  },
-  {
-    key: "glass",
-    color: "#5ce1e6",
-    kicker: "Frosted glass",
-    title: "Glass over anything.",
-    body: "Blur the scene through the window, from a light frost to deep glass. Device frames frost just the screen.",
-    chips: ["Blur", "Any frame", "Any scene"],
-  },
-  {
-    key: "highlight",
-    color: "#3ee68a",
-    kicker: "Highlights & notes",
-    title: "Point at what matters.",
-    body: "Light up the lines that do the work, dim the rest, and pin a note right beside them.",
-    chips: ["Highlight", "Dim the rest", "Side notes"],
-  },
   {
     key: "problem",
     color: "#ffb020",
@@ -171,6 +121,14 @@ const CHAPTERS: Chapter[] = [
     chips: ["Typing", "Your speed", "MP4", "GIF"],
   },
   {
+    key: "highlight",
+    color: "#3ee68a",
+    kicker: "Highlights & notes",
+    title: "Point at what matters.",
+    body: "Light up the lines that do the work, dim the rest, and pin a note right beside them.",
+    chips: ["Highlight", "Dim the rest", "Side notes"],
+  },
+  {
     key: "carousel",
     color: "#c084fc",
     kicker: "Carousels",
@@ -179,20 +137,12 @@ const CHAPTERS: Chapter[] = [
     chips: ["PDF", "4:5", "1:1"],
   },
   {
-    key: "export",
-    color: "#facc15",
-    kicker: "Export",
-    title: "Pixel-perfect, every time.",
-    body: "PNG at 1×, 2× or 4×, SVG, or straight to your clipboard. What you see in the preview is exactly what you get.",
-    chips: ["PNG", "SVG", "Clipboard"],
-  },
-  {
-    key: "share",
-    color: "#34d399",
-    kicker: "Share links",
-    title: "Links that remember.",
-    body: "Your code and every setting live in the link. No account, no server: open it and the exact image comes back, ready to remix.",
-    chips: ["No sign-up", "No backend", "Remixable"],
+    key: "style",
+    color: "#59c9ff",
+    kicker: "Themes & fonts",
+    title: `${THEMES.length} themes. ${FONTS.length} fonts.`,
+    body: "Tokyo Night, Dracula, Catppuccin, GitHub Light and a true black & white, highlighted by Shiki, the same engine VS Code uses.",
+    chips: ["Shiki", "Ligatures", "Black & white"],
   },
 ];
 
@@ -200,11 +150,10 @@ const CHAPTERS: Chapter[] = [
 
 type Visual =
   | { kind: "still"; inp: RenderInput } // drawn once
-  | { kind: "live"; inp: RenderInput } // moving scene behind a fixed window
   | { kind: "anim"; P: Prepared }
   | { kind: "slide"; deck: Deck; base: RenderInput; i: number };
 
-type Built = { L: Layout; fg?: HTMLCanvasElement; still?: HTMLCanvasElement; glass: boolean };
+type Built = { L: Layout; still?: HTMLCanvasElement };
 
 function settings(over: Partial<Settings>): Settings {
   return {
@@ -234,12 +183,9 @@ function settings(over: Partial<Settings>): Settings {
 
 /** How many sub-steps a chapter cycles through, and how long each lasts (ms). */
 const CYCLE: Record<string, [number, number]> = {
-  frames: [FRAME_CYCLE.length, 1500],
-  scenes: [SCENE_CYCLE.length, 3200],
   style: [STYLE_CYCLE.length, 1400],
   problem: [PROBLEMS.length, 2600],
   carousel: [3, 1700],
-  export: [SCALES.length, 1300],
 };
 
 export default function FeatureReel() {
@@ -247,7 +193,6 @@ export default function FeatureReel() {
   const [sub, setSub] = useState(0);
   const [ready, setReady] = useState(false);
   const [slides, setSlides] = useState(3);
-  const [sizes, setSizes] = useState<[number, number]>([0, 0]);
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLCanvasElement>(null);
@@ -340,18 +285,10 @@ export default function FeatureReel() {
         return { hl: hlFor(st.code, st.theme), s: st, fontStack: fs(st.font), ...extra };
       };
       switch (ch) {
-        case "frames": {
-          const frame = FRAME_CYCLE[s % FRAME_CYCLE.length];
-          return { kind: "still", inp: plain({ frame, background: { kind: "gradient", id: "grape" }, padding: frame === "macbook" || frame === "gaming" ? 26 : 44 }) };
-        }
-        case "scenes":
-          return { kind: "live", inp: plain({ background: { kind: "scene", id: SCENE_CYCLE[s % SCENE_CYCLE.length] } }) };
         case "style": {
           const [theme, font] = STYLE_CYCLE[s % STYLE_CYCLE.length];
           return { kind: "still", inp: plain({ theme, font, background: { kind: "gradient", id: "ocean" } }) };
         }
-        case "glass":
-          return { kind: "live", inp: plain({ frame: "mac", glass: 72, background: { kind: "scene", id: "wormhole" } }) };
         case "highlight": {
           const st = settings({
             background: { kind: "gradient", id: "forest" },
@@ -369,10 +306,6 @@ export default function FeatureReel() {
           return anim ? { kind: "anim", P: anim } : null;
         case "carousel":
           return deck && deckBase ? { kind: "slide", deck, base: deckBase, i: s % deck.slides.length } : null;
-        case "export":
-          return { kind: "still", inp: plain({ background: { kind: "gradient", id: "peach" }, frame: "clean" }) };
-        case "share":
-          return { kind: "still", inp: plain({ background: { kind: "gradient", id: "lime" }, frame: "browser" }) };
       }
       return null;
     };
@@ -387,26 +320,17 @@ export default function FeatureReel() {
     const build = (key: string, v: Visual): Built => {
       let b = cache.get(key);
       if (b) return b;
-      if (v.kind === "still" || v.kind === "live") {
+      if (v.kind === "still") {
         const L = layout(v.inp);
-        const glass = usesGlass(v.inp);
         const c = document.createElement("canvas");
         c.width = Math.round(L.W * k);
         c.height = Math.round(L.H * k);
-        const x = c.getContext("2d")!;
-        if (v.kind === "still") {
-          drawFrame(x, v.inp, L, k);
-          b = { L, still: c, glass };
-        } else {
-          x.setTransform(k, 0, 0, k, 0, 0);
-          if (!glass) drawForeground(x, v.inp, L);
-          b = { L, fg: c, glass };
-        }
+        drawFrame(c.getContext("2d")!, v.inp, L, k);
+        b = { L, still: c };
       } else if (v.kind === "slide") {
-        const c = renderSlide(v.deck, v.i, v.base, k);
-        b = { L: { W: v.deck.W, H: v.deck.H } as Layout, still: c, glass: false };
+        b = { L: { W: v.deck.W, H: v.deck.H } as Layout, still: renderSlide(v.deck, v.i, v.base, k) };
       } else {
-        b = { L: { W: v.P.W, H: v.P.H } as Layout, glass: false };
+        b = { L: { W: v.P.W, H: v.P.H } as Layout };
       }
       cache.set(key, b);
       return b;
@@ -415,7 +339,7 @@ export default function FeatureReel() {
     const draw = (now: number) => {
       const ch = CHAPTERS[activeRef.current].key;
       const s = subRef.current;
-      const key = `${ch}:${ch === "animate" || ch === "glass" || ch === "highlight" || ch === "share" ? 0 : s}`;
+      const key = `${ch}:${ch === "animate" || ch === "highlight" ? 0 : s}`;
       const v = visual(ch, s);
       if (!v) return;
       const b = build(key, v);
@@ -436,25 +360,12 @@ export default function FeatureReel() {
         canvas.classList.add("reel-in");
         shownKey = key;
         shownAt = now;
-        if (ch === "export") setSizes([Math.round(b.L.W), Math.round(b.L.H)]);
       }
       fit(w, h);
-      const t = reduce ? undefined : (now - shownAt) / 1000;
       if (v.kind === "still" || v.kind === "slide") {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(b.still!, 0, 0);
-      } else if (v.kind === "live") {
-        const frame = { ...v.inp, time: t ?? 0, loop: 12 };
-        if (b.glass) {
-          drawFrame(ctx, frame, b.L, k);
-        } else {
-          ctx.setTransform(k, 0, 0, k, 0, 0);
-          clearAll(ctx);
-          drawBackground(ctx, frame, b.L.W, b.L.H);
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.drawImage(b.fg!, 0, 0);
-        }
       } else if (v.kind === "anim") {
         const P = v.P;
         drawAnimFrame(ctx, P, reduce ? P.duration : ((now - shownAt) / 1000) % (P.duration + 0.8), k);
@@ -467,9 +378,9 @@ export default function FeatureReel() {
       if (motionPaused()) return;
       if (!seen || document.hidden) return;
       const ch = CHAPTERS[activeRef.current].key;
-      const moving = ch === "scenes" || ch === "glass" || ch === "animate";
+      const moving = ch === "animate";
       // Still chapters only redraw when the picture changes; moving ones at 30 fps.
-      if (!moving && `${ch}:${ch === "highlight" || ch === "share" ? 0 : subRef.current}` === shownKey) return;
+      if (!moving && `${ch}:${ch === "highlight" ? 0 : subRef.current}` === shownKey) return;
       if (moving && now - last < 33) return;
       last = now;
       draw(now);
@@ -530,15 +441,15 @@ export default function FeatureReel() {
       <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <p className="reel-eyebrow mx-auto inline-flex items-center gap-2">
-            <span className="reel-dot" /> Features · {CHAPTERS.length} of them
+            <span className="reel-dot" /> Features
           </p>
           <h2 className="display mt-5 text-[40px] leading-[1.02] sm:text-[64px]">
-            Everything it does,
+            More than
             <br />
-            <span className="reel-title-grad">in one scroll.</span>
+            <span className="reel-title-grad">a screenshot.</span>
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-[15.5px] leading-relaxed text-[var(--muted)]">
-            One snippet, ten features. Every frame on the stage is drawn live by the same renderer the studio uses.
+            One snippet, five features. Every frame on the stage is drawn live by the same renderer the studio uses.
           </p>
         </div>
 
@@ -587,7 +498,7 @@ export default function FeatureReel() {
                   <canvas ref={live} className="reel-canvas" role="img" aria-label={`${ch.kicker}: ${ch.title}`} />
                   {!ready && <div className="reel-loading" />}
                 </div>
-                <StageOverlay chapter={ch.key} sub={sub} slides={slides} sizes={sizes} />
+                <StageOverlay chapter={ch.key} sub={sub} slides={slides} />
                 <div className="reel-stage-foot">
                   <span className="reel-foot-num">{String(active + 1).padStart(2, "0")}</span>
                   <span className="reel-foot-bar">
@@ -602,7 +513,7 @@ export default function FeatureReel() {
           </div>
         </div>
 
-        <div className="mt-6 flex justify-center lg:mt-2">
+        <div className="relative z-10 mt-10 flex justify-center lg:mt-14">
           <Link href="/studio" className="btn btn-lg btn-edge">
             Try them all in the studio →
           </Link>
@@ -614,27 +525,9 @@ export default function FeatureReel() {
 
 /* ------------------------------------------------------------------ overlays */
 
-function StageOverlay({ chapter, sub, slides, sizes }: { chapter: string; sub: number; slides: number; sizes: [number, number] }) {
+function StageOverlay({ chapter, sub, slides }: { chapter: string; sub: number; slides: number }) {
   let content: React.ReactNode = null;
   switch (chapter) {
-    case "frames": {
-      const f = FRAMES.find((x) => x.id === FRAME_CYCLE[sub % FRAME_CYCLE.length]);
-      content = (
-        <Pill key={sub}>
-          <b>{f?.label}</b> <span className="op">frame {(FRAMES.findIndex((x) => x.id === f?.id) + 1).toString().padStart(2, "0")} / {FRAMES.length}</span>
-        </Pill>
-      );
-      break;
-    }
-    case "scenes": {
-      const s = SCENES.find((x) => x.id === SCENE_CYCLE[sub % SCENE_CYCLE.length]);
-      content = (
-        <Pill key={sub}>
-          <span className="live-dot" /> LIVE · <b>{s?.label}</b>
-        </Pill>
-      );
-      break;
-    }
     case "style": {
       const [th, fo] = STYLE_CYCLE[sub % STYLE_CYCLE.length];
       content = (
@@ -644,13 +537,6 @@ function StageOverlay({ chapter, sub, slides, sizes }: { chapter: string; sub: n
       );
       break;
     }
-    case "glass":
-      content = (
-        <Pill>
-          Glass <span className="reel-meter"><i style={{ width: "72%" }} /></span> <b>72%</b>
-        </Pill>
-      );
-      break;
     case "problem": {
       const p = PROBLEMS[sub % PROBLEMS.length];
       content = (
@@ -674,32 +560,6 @@ function StageOverlay({ chapter, sub, slides, sizes }: { chapter: string; sub: n
         </Pill>
       );
       break;
-    case "export": {
-      const sc = SCALES[sub % SCALES.length];
-      content = (
-        <div className="reel-overlay-row">
-          {SCALES.map((x) => (
-            <span key={x} className={`reel-scale ${x === sc ? "on" : ""}`}>
-              {x}×
-            </span>
-          ))}
-          <Pill key={sub} mono>
-            {sizes[0] ? `${sizes[0] * sc} × ${sizes[1] * sc} px` : "PNG"}
-          </Pill>
-        </div>
-      );
-      break;
-    }
-    case "share":
-      content = (
-        <div className="reel-overlay-row">
-          <Pill mono>
-            <Lock /> {SITE}/studio<span className="hash">#s=N4IgLgpg…</span>
-          </Pill>
-          <span className="reel-toast">Link copied</span>
-        </div>
-      );
-      break;
   }
   return (
     <div className="reel-overlay" key={chapter}>
@@ -710,13 +570,4 @@ function StageOverlay({ chapter, sub, slides, sizes }: { chapter: string; sub: n
 
 function Pill({ children, mono }: { children: React.ReactNode; mono?: boolean }) {
   return <span className={`reel-pill ${mono ? "mono" : ""}`}>{children}</span>;
-}
-
-function Lock() {
-  return (
-    <svg className="lock" width="11" height="12" viewBox="0 0 11 12" aria-hidden="true">
-      <rect x="1" y="5" width="9" height="6.5" rx="1.6" fill="currentColor" />
-      <path d="M3 5V3.6a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
 }

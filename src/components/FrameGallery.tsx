@@ -98,6 +98,7 @@ export default function FrameGallery() {
           fontSize: 14,
           padding: 34,
           width: "auto",
+          size: "auto",
           autoFit: false,
           showWindow: true,
           lineNumbers: true,

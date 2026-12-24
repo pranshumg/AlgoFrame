@@ -6,64 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Fills a line as the section scrolls past, and lights up each step as the line reaches it. */
-export function ScrollTrack({ steps }: { steps: { n: string; t: string; d: string }[] }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const [p, setP] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const on = () => {
-      raf = 0;
-      const el = ref.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      setP(Math.max(0, Math.min(1, (vh * 0.75 - r.top) / (r.height + vh * 0.25))));
-    };
-    const onScroll = () => (raf ||= requestAnimationFrame(on));
-    on();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
-  return (
-    <div className="relative mx-auto mt-12 max-w-[1000px]">
-      {/* the track (desktop: across, mobile: down) */}
-      <span className="absolute left-[16.6%] right-[16.6%] top-[34px] hidden h-[3px] rounded-full bg-[var(--line-2)] md:block" />
-      <span
-        className="track-fill absolute left-[16.6%] top-[34px] hidden h-[3px] rounded-full md:block"
-        style={{ width: `calc(${p} * 66.8%)` }}
-      />
-      <ol ref={ref} className="relative grid gap-6 md:grid-cols-3">
-      {steps.map((s, i) => {
-        const on = p >= i / (steps.length - 1) - 0.02;
-        return (
-          <li key={s.n} className="relative text-center">
-            <span
-              className={`relative z-10 mx-auto grid h-[70px] w-[70px] place-items-center rounded-[20px] border-[1.5px] font-mono text-[22px] font-bold transition-all duration-500 ${
-                on
-                  ? "border-[var(--ac)] bg-[var(--ac)] text-[var(--ink)] shadow-[0_0_0_8px_rgba(62,230,138,0.12),0_0_40px_rgba(62,230,138,0.5)]"
-                  : "border-[var(--line-2)] bg-[var(--panel)] text-[var(--faint)]"
-              }`}
-            >
-              {s.n}
-            </span>
-            <h3 className={`display mt-6 text-[30px] transition-colors duration-500 ${on ? "text-[var(--text)]" : "text-[var(--faint)]"}`}>
-              {s.t}
-            </h3>
-            <p className="mx-auto mt-2 max-w-[17rem] text-[15px] leading-relaxed text-[var(--muted)]">{s.d}</p>
-          </li>
-        );
-      })}
-      </ol>
-    </div>
-  );
-}
-
 /** A button that leans toward the cursor. */
 export function Magnetic({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);

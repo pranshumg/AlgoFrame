@@ -21,7 +21,7 @@ function PixelGlyph({ rows }: { rows: string[] }) {
   );
 }
 
-export function MobileMenu({ active }: { active?: "frames" | "scenes" }) {
+export function MobileMenu({ active }: { active?: "frames" | "scenes" | "vscode" }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -75,12 +75,9 @@ export function MobileMenu({ active }: { active?: "frames" | "scenes" }) {
             </span>
             <span className="pix text-[11px] text-[var(--faint)]">{SCENES.length}</span>
           </Link>
-          <a href="/#features" className={item(false)} onClick={close} tabIndex={open ? 0 : -1}>
-            Features
-          </a>
-          <a href="/#how" className={item(false)} onClick={close} tabIndex={open ? 0 : -1}>
-            How it works
-          </a>
+          <Link href="/vscode" className={item(active === "vscode")} onClick={close} tabIndex={open ? 0 : -1}>
+            VS Code
+          </Link>
           <Link href="/studio" className="btn btn-ac mt-2 h-12 justify-center text-[16px] font-[650]" onClick={close} tabIndex={open ? 0 : -1}>
             Open the studio <span aria-hidden="true">→</span>
           </Link>

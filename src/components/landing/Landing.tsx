@@ -9,7 +9,7 @@ import HeroFan from "./HeroFan";
 import HeroParticles from "./HeroParticles";
 import { GithubStarButton, REPO_URL } from "./GithubPill";
 import ScenesWall from "./ScenesWall";
-import { Magnetic, RotatingWord, ScrollTrack, VerdictStamp } from "./Fx";
+import { Magnetic, RotatingWord, VerdictStamp } from "./Fx";
 import Reveal from "./Reveal";
 import FeatureReel from "./FeatureReel";
 import CtaWall from "./CtaWall";
@@ -29,7 +29,6 @@ export default function Landing() {
       <FramesSection />
       <ScenesSection />
       <FeatureReel />
-      <HowItWorks />
       <FinalCta />
       </main>
       <Footer />
@@ -40,7 +39,7 @@ export default function Landing() {
 /* ---------------------------------------------------------------- nav */
 
 /** Site navbar. Links point at the home page sections, so it works on every page. */
-export function Nav({ active }: { active?: "frames" | "scenes" }) {
+export function Nav({ active }: { active?: "frames" | "scenes" | "vscode" }) {
   // Same type as piixpal's navbar: Bricolage Grotesque for the logo, links and button,
   // and the Silkscreen pixel font for the tiny badge.
   const link =
@@ -66,12 +65,9 @@ export function Nav({ active }: { active?: "frames" | "scenes" }) {
                 live
               </b>
             </Link>
-            <a href="/#features" className={link}>
-              Features
-            </a>
-            <a href="/#how" className={link}>
-              How it works
-            </a>
+            <Link href="/vscode" className={`${link} ${active === "vscode" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}>
+              VS Code
+            </Link>
             <Link href="/studio" className={link}>
               Studio
             </Link>
@@ -198,10 +194,10 @@ const ICONS = {
   trophy: ["#######", "#.###.#", ".#####.", "..###..", "...#...", "..###..", ".#####."],
   hash: [".#..#..", "#######", ".#..#..", ".#..#..", "#######", ".#..#..", "......."],
   lock: ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"],
-  clock: [".#####.", "#..#..#", "#..#..#", "#..##.#", "#.....#", "#.....#", ".#####."],
+  puzzle: ["..##...", "..##...", "######.", "#######", "#######", "######.", "######."],
 } as const;
 
-const TICKER: { text: string; badge: Badge; soon?: boolean }[] = [
+const TICKER: { text: string; badge: Badge }[] = [
   { text: "paste code, get a poster", badge: { icon: ICONS.frame, color: "#3ee68a" } },
   { text: "watch it type itself out", badge: { icon: ICONS.prompt, color: "#2fd6d0" } },
   { text: "export it as mp4 or gif", badge: { icon: ICONS.play, color: "#ff5c7a" } },
@@ -212,16 +208,15 @@ const TICKER: { text: string; badge: Badge; soon?: boolean }[] = [
   { text: "cf, leetcode, atcoder & codechef cards", badge: { icon: ICONS.trophy, color: "#3ee68a" } },
   { text: "one link, same image", badge: { icon: ICONS.hash, color: "#2fd6d0" } },
   { text: "your code never leaves the tab", badge: { icon: ICONS.lock, color: "#b06bff" } },
-  { text: "vs code extension · soon", badge: { icon: ICONS.clock, color: "#9aa0ab" }, soon: true },
-  { text: "chrome extension · soon", badge: { icon: ICONS.clock, color: "#9aa0ab" }, soon: true },
+  { text: "right-click it in vs code", badge: { icon: ICONS.puzzle, color: "#5b8dff" } },
 ];
 
 /** A notched pixel tile (corners cut like a sprite) with a dark pixel icon inside. */
-function PixelBadge({ badge, blink }: { badge: Badge; blink?: boolean }) {
+function PixelBadge({ badge }: { badge: Badge }) {
   const px = 2;
   return (
     <span
-      className={`grid h-[24px] w-[24px] shrink-0 place-items-center ${blink ? "lamp-blink" : ""}`}
+      className="grid h-[24px] w-[24px] shrink-0 place-items-center"
       style={{
         background: badge.color,
         clipPath: "polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px)",
@@ -257,14 +252,8 @@ function Marquee() {
       {TICKER.map((item) => (
         <span key={item.text} className="relative flex items-center gap-2.5 px-3.5 py-1.5">
           <FrameCorners />
-          <PixelBadge badge={item.badge} blink={item.soon} />
-          <span
-            className={`pix whitespace-nowrap text-[15px] uppercase leading-none tracking-[0.08em] ${
-              item.soon ? "text-[var(--muted)]" : "text-[var(--text)]"
-            }`}
-          >
-            {item.text}
-          </span>
+          <PixelBadge badge={item.badge} />
+          <span className="pix whitespace-nowrap text-[15px] uppercase leading-none tracking-[0.08em] text-[var(--text)]">{item.text}</span>
         </span>
       ))}
     </div>
@@ -339,31 +328,6 @@ function ScenesSection() {
   );
 }
 
-/* ---------------------------------------------------------------- problem set */
-
-function HowItWorks() {
-  const steps = [
-    { n: "01", t: "Paste", d: "Drop in your solution. The language is picked from the filename." },
-    { n: "02", t: "Style", d: "Pick a frame, a theme and a live scene. Save it as a preset for next time." },
-    { n: "03", t: "Ship", d: "Export PNG, SVG, GIF or MP4, copy it, or share a link that reopens it." },
-  ];
-  return (
-    <section id="how" className="relative scroll-mt-16 py-16 sm:py-20">
-      <div className={WRAP}>
-        <SectionHeader
-          eyebrow="How it works · under a minute"
-          title={
-            <>
-              Paste. Style. <span className="text-[var(--ac)]">Ship.</span>
-            </>
-          }
-        />
-        <ScrollTrack steps={steps} />
-      </div>
-    </section>
-  );
-}
-
 /* ---------------------------------------------------------------- final CTA */
 
 function FinalCta() {
@@ -417,8 +381,8 @@ export function Footer() {
             { href: "/studio", label: "Studio" },
             { href: "/frames", label: "Frames" },
             { href: "/scenes", label: "Scenes" },
+            { href: "/vscode", label: "VS Code" },
             { href: "/#features", label: "Features" },
-            { href: "/#how", label: "How it works" },
           ].map((l) => (
             <Link key={l.label} href={l.href} className="foot-link">
               {l.label}
@@ -431,8 +395,8 @@ export function Footer() {
         <p className="tag text-[var(--faint)]">Your code never leaves your browser</p>
       </div>
       <p className={`${WRAP} mt-6 text-center text-[11.5px] leading-relaxed text-[var(--faint)] md:text-left`}>
-        AlgoFrame is not affiliated with Apple Inc. or Google LLC. Mac, MacBook and iPhone are trademarks of Apple Inc.;
-        Android is a trademark of Google LLC.
+        AlgoFrame is not affiliated with Apple Inc., Google LLC or Microsoft. Mac, MacBook and iPhone are trademarks of Apple Inc.;
+        Android is a trademark of Google LLC; Visual Studio Code is a trademark of Microsoft.
       </p>
     </footer>
   );

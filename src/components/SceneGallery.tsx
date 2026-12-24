@@ -172,6 +172,7 @@ export default function SceneGallery() {
       background: { kind: "scene", id: "warp" }, // replaced at draw time by the current scene
       liveBg: true,
       padding: 72,
+      size: "auto",
       width: 680,
       autoFit: true,
       watermark: "",

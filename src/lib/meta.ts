@@ -18,3 +18,6 @@ export function pageMeta(title: string, description: string, path: string): Meta
     twitter: { card: "summary_large_image", title, description, images: [IMAGE] },
   };
 }
+
+/** The VS Code extension (its code is in extensions/vscode). */
+export const VSCODE_URL = "https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe";

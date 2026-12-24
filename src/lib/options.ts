@@ -116,6 +116,16 @@ export const WIDTH_PRESETS: { value: number | "auto"; label: string; hint?: stri
   { value: 1040, label: "1040" },
 ];
 
+/** Canvas shapes for posting. "auto" hugs the code; the others add background until the shape fits. */
+export type PostSize = "auto" | "wide" | "square" | "portrait" | "story";
+export const POST_SIZES: { id: PostSize; label: string; ratio: string; hint: string; w: number; h: number }[] = [
+  { id: "auto", label: "Auto", ratio: "Fit", hint: "Hugs your code", w: 0, h: 0 },
+  { id: "wide", label: "Wide", ratio: "16:9", hint: "X, and slides", w: 16, h: 9 },
+  { id: "square", label: "Square", ratio: "1:1", hint: "LinkedIn, X and Instagram", w: 1, h: 1 },
+  { id: "portrait", label: "Portrait", ratio: "4:5", hint: "LinkedIn and Instagram feeds", w: 4, h: 5 },
+  { id: "story", label: "Story", ratio: "9:16", hint: "Stories, Reels and Status", w: 9, h: 16 },
+];
+
 export const PADDINGS = [16, 32, 48, 64, 96];
 
 export const DEFAULT_CODE = `// Binary search on the answer: smallest x with ok(x) true

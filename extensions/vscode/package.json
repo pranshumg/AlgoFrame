@@ -1,0 +1,38 @@
+{
+  "name": "algoframe",
+  "displayName": "AlgoFrame",
+  "description": "Turn the code you're looking at into a stylish image or video. Right-click, Open in AlgoFrame.",
+  "version": "1.0.1",
+  "publisher": "pranshumg",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "galleryBanner": { "color": "#0b0a0f", "theme": "dark" },
+  "homepage": "https://algoframe.pranshumg.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pranshumg/AlgoFrame.git",
+    "directory": "extensions/vscode"
+  },
+  "bugs": { "url": "https://github.com/pranshumg/AlgoFrame/issues" },
+  "categories": ["Other", "Visualization"],
+  "keywords": ["code screenshot", "code to image", "screenshot", "competitive programming", "snippet"],
+  "engines": { "vscode": "^1.75.0" },
+  "main": "./extension.js",
+  "extensionKind": ["ui", "workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "commands": [
+      { "command": "algoframe.open", "title": "Open in AlgoFrame", "enablement": "editorIsOpen" }
+    ],
+    "menus": {
+      "editor/context": [{ "command": "algoframe.open", "group": "9_cutcopypaste@9" }]
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx @vscode/vsce package"
+  }
+}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PLATFORM_LABEL, PLATFORMS, atcoderCode, cardColor, lookupProblem, parseProblemUrl, ratingLabel, type ProblemCard } from "@/lib/problem";
 
 const CODE_HINT: Record<ProblemCard["platform"], string> = { cf: "1843D", lc: "#", ac: "ABC300 A", cc: "FLOW001", other: "A1" };
-import { FONTS, GRADIENTS, PADDINGS, THEMES, WIDTH_PRESETS, fontStack } from "@/lib/options";
+import { FONTS, GRADIENTS, PADDINGS, POST_SIZES, THEMES, WIDTH_PRESETS, fontStack } from "@/lib/options";
 import { FRAMES, FRAME_CATEGORIES, frameById, type FrameCategory, type FrameId } from "@/lib/frames";
 import { highlight } from "@/lib/highlight";
 import { SCENES, sceneDataUrl } from "@/lib/scenes";
@@ -127,6 +127,43 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
             None
           </button>
         </div>
+      </Section>
+
+      <Section title="Post size">
+        <div role="radiogroup" aria-label="Post size" className="grid grid-cols-5 gap-1.5">
+          {POST_SIZES.map((p) => {
+            const on = s.size === p.id;
+            const k = p.w ? 20 / Math.max(p.w, p.h) : 0;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={`${p.label} ${p.ratio}`}
+                title={p.hint}
+                onClick={() => s.set({ size: p.id })}
+                className={`flex min-w-0 flex-col items-center rounded-[11px] border-[1.5px] px-1 pb-2 pt-2.5 transition ${
+                  on
+                    ? "border-[var(--ac)] bg-[var(--panel-3)] text-[var(--text)]"
+                    : "border-[var(--line)] bg-[var(--panel-2)] text-[var(--muted)] hover:border-[var(--line-2)] hover:text-[var(--text)]"
+                }`}
+              >
+                <span className="grid h-[22px] place-items-center" aria-hidden="true">
+                  <span
+                    className={`rounded-[3px] border-[1.8px] border-current ${p.w ? "" : "border-dashed"} ${on ? "text-[var(--ac)]" : ""}`}
+                    style={{ width: p.w ? p.w * k : 18, height: p.h ? p.h * k : 15 }}
+                  />
+                </span>
+                <span className="mt-1.5 text-[12px] font-semibold leading-none">{p.label}</span>
+                <span className="mt-1 font-mono text-[10.5px] leading-none text-[var(--faint)]">{p.ratio}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[12px] text-[var(--muted)]">
+          {s.size === "auto" ? "Pick a shape so feeds don't crop your image." : `Best for ${POST_SIZES.find((p) => p.id === s.size)!.hint}.`}
+        </p>
       </Section>
 
       <Section title="Layout">
@@ -351,6 +388,7 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
             padding: 16,
             fontSize: 12,
             width: 300,
+            size: "auto",
             autoFit: false,
             lineNumbers: false,
             showWindow: true,

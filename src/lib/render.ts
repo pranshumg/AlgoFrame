@@ -4,7 +4,7 @@
 import { isScene, paintScene, sceneDataUrl } from "./scenes";
 import type { Highlighted, Token } from "./highlight";
 import type { Settings } from "./store";
-import { GRADIENTS } from "./options";
+import { GRADIENTS, POST_SIZES } from "./options";
 import { PLATFORM_LABEL, cardColor, ratingLabel, type ProblemCard } from "./problem";
 import { applyGlass, frameById, hasBar, opsToSVG, paintOps, shadowScale, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
 
@@ -290,7 +290,7 @@ export function layout(inp: RenderInput): Layout {
   let H = winH + 2 * P;
   const win = { x: P, y: P, w: winW, h: winH };
   // Phones get a 9:16 canvas (stories, reels, status): widen or heighten the space around it.
-  if (phone && P > 0 && !hasNotes && !inp.problem?.enabled) {
+  if (s.size === "auto" && phone && P > 0 && !hasNotes && !inp.problem?.enabled) {
     if (H / W < 16 / 9) {
       const extra = Math.round((W * 16) / 9 - H);
       win.y += Math.floor(extra / 2);
@@ -308,11 +308,23 @@ export function layout(inp: RenderInput): Layout {
     win.y += cardH + CARD_GAP;
     H += cardH + CARD_GAP;
   }
-  const codeY0 = win.y + ins.t + headerH + codeTop + drop;
+  let codeY0 = win.y + ins.t + headerH + codeTop + drop;
   const inner = { x: win.x + ins.l, y: win.y + ins.t, w: win.w - insX, h: win.h - ins.t - ins.b };
-  const notes = hasNotes ? placeNotes(inp.notes!, rows, win, codeY0, lineH) : [];
+  let notes = hasNotes ? placeNotes(inp.notes!, rows, win, codeY0, lineH) : [];
   if (notes.length) H = Math.max(H, Math.ceil(notes[notes.length - 1].y + notes[notes.length - 1].h) + Math.max(P, 16));
   const gutter = gutterAt(fs);
+
+  // Post size: add background on two sides until the canvas has the chosen shape. Nothing is cropped.
+  const post = POST_SIZES.find((p) => p.id === s.size);
+  if (post?.w) {
+    const w0 = W, h0 = H;
+    if (H * post.w < W * post.h) H = Math.round((W * post.h) / post.w);
+    else W = Math.round((H * post.w) / post.h);
+    const dx = Math.floor((W - w0) / 2), dy = Math.floor((H - h0) / 2);
+    for (const r of [win, inner, card]) if (r) (r.x += dx), (r.y += dy);
+    codeY0 += dy;
+    if (hasNotes) notes = placeNotes(inp.notes!, rows, win, codeY0, lineH);
+  }
 
   let watermark: Layout["watermark"] = null;
   if (hasWatermark) {
@@ -361,8 +373,9 @@ export function layout(inp: RenderInput): Layout {
 export const CARD_GAP = 12;
 
 export function problemCardHeight(p: ProblemCard): number {
-  return p.tags.some((t) => t.trim()) ? 100 : 70;
+  return 70 + (hasTags(p) ? 30 : 0);
 }
+const hasTags = (p: ProblemCard) => p.tags.some((t) => t.trim());
 
 const CARD_FONT = UI_FONT;
 const MONO = `"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -452,7 +465,7 @@ export function drawProblemCard(ctx: CanvasRenderingContext2D, inp: RenderInput,
   ctx.fillText(fitText(ctx, p.name.trim() || "Untitled problem", x1 - x0), x0, y2);
 
   // Row 3: tags.
-  if (r.h > 80) {
+  if (hasTags(p)) {
     const y3 = r.y + 80;
     const right = x1;
     ctx.font = `600 11px ${MONO}`;
@@ -975,7 +988,7 @@ function problemCardSVG(inp: RenderInput, r: { x: number; y: number; w: number; 
   const x0 = r.x + 20;
   const x1 = r.x + r.w - 20;
   const t = (x: number, y: number, text: string, font: string, size: number, weight: number, fill: string, anchor = "start", op = 1) =>
-    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" font-family='${esc(font)}' font-size="${size}" font-weight="${weight}" fill="${fill}"${op < 1 ? ` fill-opacity="${op}"` : ""}>${esc(text)}</text>`;
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" xml:space="preserve" font-family='${esc(font)}' font-size="${size}" font-weight="${weight}" fill="${fill}"${op < 1 ? ` fill-opacity="${op}"` : ""}>${esc(text)}</text>`;
   const y1 = r.y + 24;
   const rt = ratingText(p);
   let pillW = 0;
@@ -999,7 +1012,7 @@ function problemCardSVG(inp: RenderInput, r: { x: number; y: number; w: number; 
   }
   c.font = `700 18px ${CARD_FONT}`;
   out.push(t(x0, r.y + 52, fitText(c, p.name.trim() || "Untitled problem", x1 - x0), CARD_FONT, 18, 700, hl.fg));
-  if (r.h > 80) {
+  if (hasTags(p)) {
     const y3 = r.y + 80;
     const right = x1;
     c.font = `600 11px ${MONO}`;

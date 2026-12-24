@@ -39,7 +39,7 @@ export function buildDeck(inp: RenderInput, ratio: Ratio): Deck {
   // Phones are taller than a slide: lay them out on their own, then scale the whole phone to fit.
   const frame = frameById(inp.s.frame);
   const phone = hasBar(inp.s) ? frame.phone : undefined;
-  const s = { ...inp.s, width: W, autoFit: false, fontSize, padding: phone ? 0 : P, watermark: "" };
+  const s = { ...inp.s, width: W, autoFit: false, fontSize, padding: phone ? 0 : P, watermark: "", size: "auto" as const };
   const full = layout({ ...inp, s, notes: undefined, problem: undefined });
   const chrome = full.H - full.rows.length * full.lineH; // padding, title bar, code margins
   const phoneH = phone ? Math.round(phone.w * phone.ratio) : 0;
