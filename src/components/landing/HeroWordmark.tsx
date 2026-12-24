@@ -5,7 +5,7 @@
 // They scatter away from the mouse, spring back, and a few cells flash at random.
 
 import { useEffect, useRef } from "react";
-import { whenShown } from "@/lib/motion";
+import { endIntro, startIntro, whenShown } from "@/lib/motion";
 
 type Cell = {
   tx: number; // target position
@@ -168,6 +168,7 @@ export default function HeroWordmark() {
         if (disposed) return;
         started = true;
         start = performance.now();
+        if (!reduce) startIntro(); // counts from here, however long the page took to appear
       }
       last = performance.now();
       if (reduce) draw(start);
@@ -224,6 +225,7 @@ export default function HeroWordmark() {
         if (c.x !== c.tx || c.y !== c.ty) home = false;
         c.flash *= 0.95;
       }
+      if (home && !settled) endIntro();
       settled = home;
     };
 

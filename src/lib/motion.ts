@@ -37,3 +37,10 @@ export function whenShown(): Promise<void> {
     check();
   });
 }
+
+// While the title flies together, everything else in the hero holds still, so the intro gets the
+// computer to itself. The deadline is only a safety net, in case the intro never finishes.
+let introUntil = 0;
+export const introPlaying = () => performance.now() < introUntil;
+export const startIntro = (maxMs = 6000) => void (introUntil = performance.now() + maxMs);
+export const endIntro = () => void (introUntil = 0);

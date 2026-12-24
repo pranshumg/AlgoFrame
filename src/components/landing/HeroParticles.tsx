@@ -7,7 +7,7 @@
 
 import { clearAll } from "@/lib/render";
 import { useEffect, useRef } from "react";
-import { motionPaused } from "@/lib/motion";
+import { introPlaying, motionPaused } from "@/lib/motion";
 
 const GAP = 26;
 
@@ -170,6 +170,7 @@ export default function HeroParticles() {
       raf = requestAnimationFrame(tick);
       if (motionPaused()) return;
       if (!seen || document.hidden) return;
+      if (lastDraw && introPlaying()) return;
       // Every frame while the mouse moves, so the dots keep up with it; otherwise 30 a second.
       const active = now - movedAt < 700;
       if (!active && now - lastDraw < 30) return;
