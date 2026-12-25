@@ -606,10 +606,10 @@ const ALL_FRAMES: FrameDef[] = [
     },
   },
   {
-    // A browser window: lights, then an address bar showing your file as a URL.
+    // A browser window: lights, then an address bar with the site's own address.
     id: "browser",
     label: "Browser",
-    blurb: "An address bar that shows your file as a URL.",
+    blurb: "A browser window with an address bar.",
     category: "device",
     headerH: 52,
     radius: 12,
@@ -632,9 +632,9 @@ const ALL_FRAMES: FrameDef[] = [
         // padlock
         o.push({ t: "rect", x: ux + 13, y: y + 25, w: 8, h: 7, r: 1.5, fill: GREEN });
         o.push({ t: "path", d: `M${ux + 14.5},${y + 25.5}V${y + 23}A2.5,2.5 0 0 1 ${ux + 19.5},${y + 23}V${y + 25.5}`, stroke: GREEN, sw: 1.4 });
-        // In a narrow window the address doesn't fit, so only the file name shows.
+        // In a narrow window the address doesn't fit, so only the page shows.
         const room = uw - 30 - 14;
-        const title = c.title || "main";
+        const title = "studio";
         const site = "algoframe.pranshumg.dev/";
         const siteW = c.measure(site, 12, 500, true);
         const host = siteW + Math.min(48, c.measure(title, 12, 600, true)) <= room ? site : "";

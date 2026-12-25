@@ -24,3 +24,17 @@ export function detectIndent(code: string): number | null {
   }
   return best;
 }
+
+/** The same code with every level of indentation `to` spaces wide. Extra alignment spaces are kept. */
+export function reindent(code: string, to: number): string {
+  const from = detectIndent(code);
+  if (!from || from === to) return code;
+  return code
+    .split("\n")
+    .map((line) => {
+      const text = line.trimStart();
+      const width = line.length - text.length;
+      return " ".repeat(Math.floor(width / from) * to + (width % from)) + text;
+    })
+    .join("\n");
+}

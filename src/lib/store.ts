@@ -251,6 +251,28 @@ export function sanitize(input: unknown): Partial<Settings> {
   }
 }
 
+// ---------- auto-save (localStorage) ----------
+
+const SESSION_KEY = "algoframe.session.v1";
+
+/** What was open in the studio last time, or null. */
+export function loadSession(): Partial<Settings> | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? sanitize(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(json: string) {
+  try {
+    localStorage.setItem(SESSION_KEY, json);
+  } catch {
+    // storage is full or blocked: the studio works the same, it just won't remember
+  }
+}
+
 // ---------- presets (localStorage) ----------
 
 export type Preset = { name: string; style: Style };

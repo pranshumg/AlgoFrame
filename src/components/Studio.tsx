@@ -11,8 +11,8 @@ import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options
 import { clearMeasureCache, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
-import { DEFAULT_INDENT, detectIndent } from "@/lib/indent";
-import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, pickSettings, useStore, type Background } from "@/lib/store";
+import { DEFAULT_INDENT, detectIndent, reindent } from "@/lib/indent";
+import { DEFAULTS, decodeSettings, encodeSettings, loadSession, motionOf, motionPatch, pickSettings, saveSession, useStore, type Background } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
 import { motionPaused } from "@/lib/motion";
@@ -61,20 +61,46 @@ export default function Studio() {
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // 1. Load settings from a share link once.
+  // Auto-save: remembers the work in this browser, but only once something changes, so just opening
+  // someone's link doesn't replace your own work. `opened` is how things were on opening or last saved.
+  const opened = useRef<string | null>(null);
+  const autoSave = useCallback(() => {
+    const now = JSON.stringify(pickSettings(useStore.getState()));
+    if (opened.current !== null && now !== opened.current) saveSession(now);
+    opened.current = now;
+  }, []);
+
+  // 1. Load settings once: from a share link, or else the work from last time.
   useEffect(() => {
     const fromLink = decodeSettings(window.location.hash);
-    if (fromLink) useStore.getState().set(fromLink);
+    const last = loadSession();
+    if (fromLink) {
+      // The galleries' links carry the sample code when you have none there: keep your own code.
+      const own = last && fromLink.code === DEFAULTS.code ? last : null;
+      useStore.getState().set(
+        own
+          ? { ...fromLink, code: own.code, filename: own.filename, lang: own.lang, autoLang: own.autoLang, steps: [], problem: own.problem, highlights: own.highlights }
+          : fromLink,
+      );
+    } else if (last) useStore.getState().set({ ...DEFAULTS, ...last });
     setHydrated(true);
     // Another share link pasted into this tab's address bar only changes the hash: load it too.
     // (Our own URL updates use replaceState, which doesn't fire this event.)
     const onHash = () => {
       const next = decodeSettings(window.location.hash);
-      if (next) useStore.getState().set({ ...DEFAULTS, ...next });
+      if (!next) return;
+      autoSave();
+      opened.current = null;
+      useStore.getState().set({ ...DEFAULTS, ...next });
     };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+    window.addEventListener("pagehide", autoSave);
+    return () => {
+      autoSave();
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("pagehide", autoSave);
+    };
+  }, [autoSave]);
 
   // 2. Keep the URL in sync so the address bar is always a share link.
   useEffect(() => {
@@ -82,9 +108,10 @@ export default function Studio() {
     const t = setTimeout(() => {
       const url = `${window.location.pathname}${window.location.search}#s=${encodeSettings(settings)}`;
       window.history.replaceState(null, "", url);
+      autoSave();
     }, 400);
     return () => clearTimeout(t);
-  }, [settings, hydrated]);
+  }, [settings, hydrated, autoSave]);
 
   // 3. Auto-detect the language from the filename.
   useEffect(() => {
@@ -330,6 +357,26 @@ export default function Studio() {
   // ---------- steps ----------
 
   const editorValue = store.code;
+  // Indentation: read from the code, or the last one picked while nothing is indented yet.
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const [tab, setTab] = useState(DEFAULT_INDENT);
+  const indent = useMemo(() => detectIndent(editorValue) ?? tab, [editorValue, tab]);
+  const changeIndent = (to: number) => {
+    setTab(to);
+    const t = editorRef.current;
+    const next = reindent(editorValue, to);
+    if (!t || next === editorValue) return;
+    // Goes through the editor like typing, so Ctrl+Z brings the old indentation back.
+    const line = t.value.slice(0, t.selectionStart).split("\n").length - 1;
+    const { scrollTop } = t;
+    const focused = document.activeElement === t;
+    t.focus({ preventScroll: true });
+    replaceRange(t, 0, t.value.length, next);
+    const at = next.split("\n").slice(0, line).join("\n").length + (line ? 1 : 0);
+    t.setSelectionRange(at, at);
+    t.scrollTop = scrollTop;
+    if (!focused) t.blur();
+  };
   const setEditor = (code: string) => {
     store.set(multi ? { code, steps: [code] } : { code });
   };
@@ -831,6 +878,8 @@ export default function Studio() {
           <CodeEditor
             value={editorValue}
             onChange={setEditor}
+            inputRef={editorRef}
+            indent={indent}
             hl={animating ? (hls?.[0] ?? hl) : hl}
             onCursor={(line, col) => setCursor({ line, col })}
             onTooLong={() => notify("Only the first 20,000 characters were kept", false)}
@@ -848,8 +897,23 @@ export default function Studio() {
             <span className="hidden tabular-nums sm:inline">
               {lineCount} lines · {editorValue.length} chars
             </span>
-            <span className="ml-auto hidden truncate md:inline">
-              {animating ? "Space plays · " : ""}Tab = {detectIndent(store.code) ?? DEFAULT_INDENT} spaces
+            <span className="ml-auto flex items-center gap-1" role="group" aria-label="Indentation">
+              {animating && <span className="mr-3 hidden md:inline">Space plays</span>}
+              <span className="mr-1">Indent</span>
+              {[...new Set([2, 4, indent])].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={n === indent}
+                  title={`Indent with ${n} spaces`}
+                  onClick={() => changeIndent(n)}
+                  className={`h-[22px] min-w-[22px] rounded-md px-1.5 tabular-nums ${
+                    n === indent ? "bg-[var(--panel-3)] text-[var(--text)]" : "hover:text-[var(--text)]"
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
             </span>
           </div>
         </section>
@@ -1019,6 +1083,16 @@ function Player({
 
 /* ---------------------------------------------------------------- editor */
 
+/** Replace part of the text the way typing does, so Ctrl+Z can undo it. */
+const replaceRange = (t: HTMLTextAreaElement, from: number, to: number, text: string) => {
+  t.setSelectionRange(from, to);
+  if (from === to && !text) return;
+  if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
+    t.setRangeText(text, from, to, "end");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+};
+
 /** Textarea with a synced line-number gutter. */
 /**
  * Code editor with live syntax colours from your theme: a transparent textarea on top of the
@@ -1027,17 +1101,21 @@ function Player({
 function CodeEditor({
   value,
   onChange,
+  inputRef: ref,
+  indent: size,
   hl,
   onCursor,
   onTooLong,
 }: {
   value: string;
   onChange: (v: string) => void;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** Spaces in one level of indentation */
+  indent: number;
   hl: Highlighted | null;
   onCursor?: (line: number, col: number) => void;
   onTooLong?: () => void;
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const paintRef = useRef<HTMLPreElement>(null);
   const [cursorLine, setCursorLine] = useState(0);
@@ -1046,23 +1124,12 @@ function CodeEditor({
   const fg = hl?.fg ?? "#c0caf5";
   const bg = hl?.bg ?? "#110f17";
 
-  /** Replace part of the text the way typing does, so Ctrl+Z can undo it. */
-  const replaceRange = (t: HTMLTextAreaElement, from: number, to: number, text: string) => {
-    t.setSelectionRange(from, to);
-    if (from === to && !text) return;
-    if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
-      t.setRangeText(text, from, to, "end");
-      t.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  };
-
   // Tab indents (every selected line, if there's a selection); Shift+Tab takes the indent away.
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
     const t = e.currentTarget;
     const { selectionStart: a, selectionEnd: b, value: v } = t;
-    const size = detectIndent(v) ?? DEFAULT_INDENT; // follows the code: 2 in 2-space code, and so on
     const one = " ".repeat(size);
     if (!e.shiftKey && a === b) return replaceRange(t, a, b, one);
     const from = v.lastIndexOf("\n", a - 1) + 1;
@@ -1086,8 +1153,8 @@ function CodeEditor({
     e.preventDefault();
     const t = e.currentTarget;
     const { selectionStart: a, selectionEnd: b, value: v } = t;
-    const size = detectIndent(v.slice(0, a) + v.slice(b)) ?? DEFAULT_INDENT;
-    replaceRange(t, a, b, text.replace(/\r\n?/g, "\n").replace(/\t/g, " ".repeat(size)));
+    const wide = detectIndent(v.slice(0, a) + v.slice(b)) ?? DEFAULT_INDENT;
+    replaceRange(t, a, b, text.replace(/\r\n?/g, "\n").replace(/\t/g, " ".repeat(wide)));
   };
   const trackCursor = () => {
     const t = ref.current;
@@ -1158,7 +1225,6 @@ function CodeEditor({
             let v = t.value;
             // Tabs that arrive another way (dropped text, for example) become spaces too.
             if (v.includes("\t")) {
-              const size = detectIndent(value) ?? DEFAULT_INDENT;
               const caret = t.selectionStart + (v.slice(0, t.selectionStart).split("\t").length - 1) * (size - 1);
               v = v.replace(/\t/g, " ".repeat(size));
               requestAnimationFrame(() => {
