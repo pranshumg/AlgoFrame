@@ -4,6 +4,7 @@ import { isScene, RETIRED_SCENES, type SceneId } from "./scenes";
 import { create } from "zustand";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "./frames";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
+import { isWallpaper, type WallpaperId } from "./wallpapers";
 import { DEFAULT_CODE, FONTS, LANGUAGES, POST_SIZES, THEMES, type PostSize } from "./options";
 import { EMPTY_PROBLEM, PLATFORMS, type ProblemCard } from "./problem";
 
@@ -30,6 +31,7 @@ export const HIGHLIGHT_COLORS = ["#3ee68a", "#ff9a3c", "#8f6dff", "#59c9ff", "#f
 export type Background =
   | { kind: "gradient"; id: string }
   | { kind: "solid"; color: string }
+  | { kind: "wallpaper"; id: WallpaperId }
   | { kind: "scene"; id: SceneId }
   | { kind: "none" };
 
@@ -38,6 +40,7 @@ export function cleanBackground(b: unknown): Background {
   const x = b as Record<string, unknown> | null;
   if (x && x.kind === "gradient" && typeof x.id === "string") return { kind: "gradient", id: x.id };
   if (x && x.kind === "solid" && typeof x.color === "string" && /^#[0-9a-f]{3,8}$/i.test(x.color)) return { kind: "solid", color: x.color };
+  if (x && x.kind === "wallpaper" && isWallpaper(x.id)) return { kind: "wallpaper", id: x.id };
   if (x && x.kind === "scene" && isScene(x.id)) return { kind: "scene", id: x.id };
   if (x && x.kind === "scene" && typeof x.id === "string" && RETIRED_SCENES[x.id]) return { kind: "scene", id: RETIRED_SCENES[x.id] };
   if (x && x.kind === "none") return { kind: "none" };
@@ -162,10 +165,13 @@ export function decodeSettings(hash: string): Partial<Settings> | null {
   }
 }
 
+/** Backgrounds that can move in Live. */
+export const canMove = (b: Background) => b.kind === "scene" || b.kind === "wallpaper";
+
 /** The Live and Animate buttons, worked out from the settings. Both off is a still image. */
 export function motionOf(s: Settings): { live: boolean; typing: boolean } {
   const on = s.mode === "animate";
-  return { live: on && s.liveBg && s.background.kind === "scene", typing: on && s.anim.typing };
+  return { live: on && s.liveBg && canMove(s.background), typing: on && s.anim.typing };
 }
 
 /** The settings that turn Live and Animate on or off. */
@@ -243,7 +249,7 @@ export function sanitize(input: unknown): Partial<Settings> {
     if ("background" in out) out.background = cleanBackground(out.background);
     if ("size" in out && !POST_SIZES.some((p) => p.id === out.size)) delete out.size;
     if ("frame" in out && !FRAMES.some((f) => f.id === out.frame)) delete out.frame;
-    if ("glass" in out) out.glass = typeof out.glass === "number" ? Math.min(90, Math.max(0, Math.round(out.glass))) : 0;
+    if ("glass" in out) out.glass = Math.round(clamp(out.glass, 0, 90, 0));
     if ("watermarkPos" in out && !WATERMARK_POSITIONS.includes(out.watermarkPos as WatermarkPos)) delete out.watermarkPos;
     if (typeof out.watermarkOpacity === "number")
       out.watermarkOpacity = Math.min(1, Math.max(0.1, out.watermarkOpacity as number));

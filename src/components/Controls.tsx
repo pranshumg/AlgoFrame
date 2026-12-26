@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PLATFORM_LABEL, PLATFORMS, atcoderCode, cardColor, lookupProblem, parseProblemUrl, ratingLabel, type ProblemCard } from "@/lib/problem";
 
 const CODE_HINT: Record<ProblemCard["platform"], string> = { cf: "1843D", lc: "#", ac: "ABC300 A", cc: "FLOW001", other: "A1" };
-import { FONTS, GRADIENTS, PADDINGS, POST_SIZES, THEMES, WIDTH_PRESETS, fontStack } from "@/lib/options";
+import { THEME_COLORS } from "@/lib/themes";
+import { WALLPAPERS, readyWallpaper, wallpaperDataUrl } from "@/lib/wallpapers";
+import { FONTS, GRADIENTS, PADDINGS, POST_SIZES, THEMES, WIDTH_PRESETS, fontStack, gradientCss } from "@/lib/options";
 import { FRAMES, FRAME_CATEGORIES, frameById, type FrameCategory, type FrameId } from "@/lib/frames";
 import { highlight } from "@/lib/highlight";
-import { SCENES, sceneDataUrl } from "@/lib/scenes";
-import { ensureFont } from "@/lib/fonts";
+import { SCENES, readyScene, sceneDataUrl } from "@/lib/scenes";
+import { ensureFont, hasSFMono } from "@/lib/fonts";
 import { clearMeasureCache, renderToCanvas } from "@/lib/render";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import {
@@ -20,6 +22,7 @@ import {
   pickStyle,
   savePresets,
   useStore,
+  type Background,
   type Highlight,
   type Preset,
   type Settings,
@@ -91,7 +94,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
                 className={`relative h-8 rounded-[9px] transition ${
                   active ? "ring-2 ring-[var(--ac)] ring-offset-2 ring-offset-[var(--panel)]" : "hover:-translate-y-0.5"
                 }`}
-                style={{ background: `linear-gradient(135deg, ${g.stops.join(", ")})` }}
+                style={{ background: gradientCss(g) }}
               >
                 {active && (
                   <span className="absolute inset-0 m-auto grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac)]">
@@ -103,15 +106,25 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
           })}
         </div>
         <div className="flex items-center gap-2 pt-1">
+          <Label>Wallpapers</Label>
+          <a
+            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=wallpapers`}
+            className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]"
+          >
+            All wallpapers →
+          </a>
+        </div>
+        <PictureTiles kind="wallpaper" list={WALLPAPERS} url={wallpaperDataUrl} ready={readyWallpaper} />
+        <div className="flex items-center gap-2 pt-1">
           <Label>Scenes</Label>
           <a
-            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}`}
+            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=scenes`}
             className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]"
           >
             All scenes →
           </a>
         </div>
-        <SceneTiles />
+        <PictureTiles kind="scene" list={SCENES} url={sceneDataUrl} ready={readyScene} />
         <div className="grid grid-cols-2 gap-2">
           <label className={`${chip(bg.kind === "solid")} cursor-pointer`} title="Solid colour">
             <input
@@ -316,26 +329,54 @@ function FrameSection() {
   );
 }
 
-/** Scene backgrounds as picture tiles. */
-function SceneTiles() {
+/** Wallpapers or scenes as picture tiles. */
+function PictureTiles<T extends string>({
+  kind,
+  list,
+  url,
+  ready,
+}: {
+  kind: "wallpaper" | "scene";
+  list: { id: T; label: string }[];
+  url: (id: T, w: number, h: number) => string;
+  ready: (id: T) => Promise<void>;
+}) {
   const s = useStore();
   const [urls, setUrls] = useState<Record<string, string>>({});
   useEffect(() => {
     // draw the small previews after first paint so the panel opens instantly
-    const t = setTimeout(() => setUrls(Object.fromEntries(SCENES.map((sc) => [sc.id, sceneDataUrl(sc.id, 320, 180)]))), 50);
-    return () => clearTimeout(t);
-  }, []);
+    // and one after another, each once its shader is built, so the page never freezes while they're made
+    let gone = false;
+    const t = setTimeout(async () => {
+      const done: Record<string, string> = {};
+      let end = performance.now() + 12;
+      for (const { id } of list) {
+        await ready(id);
+        if (gone) return;
+        done[id] = url(id, 320, 180);
+        if (performance.now() < end) continue;
+        setUrls({ ...done });
+        await new Promise((r) => setTimeout(r, 0));
+        end = performance.now() + 12;
+      }
+      if (!gone) setUrls(done);
+    }, 50);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [list, url, ready]);
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-      {SCENES.map((sc) => {
-        const on = s.background.kind === "scene" && s.background.id === sc.id;
+      {list.map((sc) => {
+        const on = s.background.kind === kind && s.background.id === sc.id;
         return (
           <button
             key={sc.id}
             type="button"
             aria-pressed={on}
             title={sc.label}
-            onClick={() => s.set({ background: { kind: "scene", id: sc.id } })}
+            onClick={() => s.set({ background: { kind, id: sc.id } as unknown as Background })}
             className={`group relative h-[58px] overflow-hidden rounded-[10px] bg-[var(--panel-3)] bg-cover bg-center text-left transition duration-200 hover:-translate-y-0.5 ${
               on ? "ring-2 ring-[var(--ac)] ring-offset-2 ring-offset-[var(--panel)]" : ""
             }`}
@@ -413,12 +454,14 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
 
   const tileBg =
     bg.kind === "gradient"
-      ? `linear-gradient(135deg, ${(GRADIENTS.find((g) => g.id === bg.id) ?? GRADIENTS[0]).stops.join(", ")})`
+      ? gradientCss(GRADIENTS.find((g) => g.id === bg.id) ?? GRADIENTS[0])
       : bg.kind === "solid"
         ? bg.color
         : bg.kind === "scene"
           ? `center / cover url(${sceneDataUrl(bg.id, 320, 180)})`
-          : "var(--ink)";
+          : bg.kind === "wallpaper"
+            ? `center / cover url(${wallpaperDataUrl(bg.id, 320, 180)})`
+            : "var(--ink)";
 
   return (
     <button
@@ -1029,41 +1072,10 @@ function IconMotion() {
 
 /* ---------------------------------------------------------------- theme & font pickers */
 
-const THEME_SNIPPET = `const best = max(a, 42); // AC\nreturn "ok";`;
-type Palette = { bg: string; fg: string; colors: string[] };
-const paletteCache = new Map<string, Palette>();
-
 /** Themes as colour tiles, each painted with that theme's real colours. */
 function ThemeSection() {
   const s = useStore();
-  const [pal, setPal] = useState<Record<string, Palette>>(() => Object.fromEntries(paletteCache));
   const [all, setAll] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      for (const t of THEMES) {
-        if (paletteCache.has(t.id)) continue;
-        try {
-          const hl = await highlight(THEME_SNIPPET, "typescript", t.id);
-          const colors: string[] = [];
-          for (const line of hl.lines)
-            for (const tok of line) {
-              const c = tok.color?.toLowerCase();
-              if (c && c !== hl.fg.toLowerCase() && !colors.includes(c) && tok.content.trim()) colors.push(c);
-            }
-          paletteCache.set(t.id, { bg: hl.bg, fg: hl.fg, colors: colors.slice(0, 4) });
-        } catch {
-          /* skip a theme that fails to load */
-        }
-        if (cancelled) return;
-        setPal(Object.fromEntries(paletteCache));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const first = THEMES.slice(0, 9);
   const shown = all ? THEMES : first.some((t) => t.id === s.theme) ? first : [THEMES.find((t) => t.id === s.theme)!, ...first.slice(0, 8)];
@@ -1074,9 +1086,9 @@ function ThemeSection() {
     >
       <div className="grid grid-cols-3 gap-2">
         {shown.map((t) => {
-          const p = pal[t.id];
+          const p = THEME_COLORS[t.id];
           const on = s.theme === t.id;
-          const c = p?.colors ?? [];
+          const c = p.colors;
           return (
             <button
               key={t.id}
@@ -1087,25 +1099,20 @@ function ThemeSection() {
               className={`group relative h-[66px] overflow-hidden rounded-[11px] border-[1.5px] p-2 text-left transition duration-200 hover:-translate-y-0.5 ${
                 on ? "border-[var(--ac)] shadow-[0_0_0_3px_rgba(62,230,138,0.18)]" : "border-[var(--line)] hover:border-[var(--line-2)]"
               }`}
-              style={{ background: p?.bg ?? "var(--panel-2)" }}
+              style={{ background: p.bg }}
             >
-              {p ? (
-                <>
-                  <span className="flex gap-1">
-                    <i className="h-1.5 w-5 rounded-full" style={{ background: c[0] ?? p.fg }} />
-                    <i className="h-1.5 w-8 rounded-full" style={{ background: c[1] ?? p.fg }} />
-                  </span>
-                  <span className="mt-1 flex gap-1 pl-2">
-                    <i className="h-1.5 w-4 rounded-full" style={{ background: c[2] ?? p.fg }} />
-                    <i className="h-1.5 w-6 rounded-full" style={{ background: c[3] ?? c[0] ?? p.fg }} />
-                  </span>
-                  <span className="absolute bottom-1.5 left-2 right-2 truncate text-[10.5px] font-semibold" style={{ color: p.fg }}>
-                    {t.label}
-                  </span>
-                </>
-              ) : (
-                <span className="absolute inset-0 animate-pulse bg-[var(--panel-3)]" />
-              )}
+              <span className="flex gap-1">
+                <i className="h-1.5 w-5 rounded-full" style={{ background: c.keyword }} />
+                <i className="h-1.5 w-8 rounded-full" style={{ background: c.function }} />
+              </span>
+              <span className="mt-1 flex gap-1 pl-2">
+                <i className="h-1.5 w-4 rounded-full" style={{ background: c.type }} />
+                <i className="h-1.5 w-6 rounded-full" style={{ background: c.string }} />
+                <i className="h-1.5 w-2.5 rounded-full" style={{ background: c.number }} />
+              </span>
+              <span className="absolute bottom-1.5 left-2 right-2 truncate text-[10.5px] font-semibold" style={{ color: p.fg }}>
+                {t.label}
+              </span>
               {on && (
                 <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[var(--ac)] text-[9px] font-bold text-[var(--ink)]">
                   ✓
@@ -1130,7 +1137,9 @@ function ThemeSection() {
 function FontPicker() {
   const s = useStore();
   const [ready, setReady] = useState(false);
+  const [apple, setApple] = useState(false);
   useEffect(() => {
+    setApple(hasSFMono());
     let cancelled = false;
     (async () => {
       let changed = false;
@@ -1159,7 +1168,7 @@ function FontPicker() {
             } ${ready ? "" : "opacity-70"}`}
             style={{ fontFamily: fontStack(f.id), fontSizeAdjust: "ex-height 0.53" }}
           >
-            <span className={`block truncate text-[13.5px] ${on ? "text-[var(--ac)]" : "text-[var(--text)]"}`}>{f.label}</span>
+            <span className={`block truncate text-[13.5px] ${on ? "text-[var(--ac)]" : "text-[var(--text)]"}`}>{f.id === "system" && apple ? "SF Mono" : f.label}</span>
             <span className="mt-0.5 block text-[11.5px] text-[var(--muted)]">{"{ } => 0O 1lI"}</span>
           </button>
         );

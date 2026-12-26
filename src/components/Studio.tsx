@@ -9,10 +9,11 @@ import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
 import { clearMeasureCache, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
-import { drawAnimFrame, prepare, segmentAt, stepAt, type Prepared } from "@/lib/animate";
+import { drawAnimFrame, prepare, segmentAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
+import { WALLPAPERS } from "@/lib/wallpapers";
 import { DEFAULT_INDENT, detectIndent, reindent } from "@/lib/indent";
-import { DEFAULTS, decodeSettings, encodeSettings, loadSession, motionOf, motionPatch, pickSettings, saveSession, useStore, type Background } from "@/lib/store";
+import { DEFAULTS, canMove, decodeSettings, encodeSettings, loadSession, motionOf, motionPatch, pickSettings, saveSession, useStore, type Background } from "@/lib/store";
 import { highlightInputs } from "@/lib/annotate";
 import CarouselDialog from "./Carousel";
 import { motionPaused } from "@/lib/motion";
@@ -183,6 +184,22 @@ export default function Studio() {
     [hl, settings],
   );
 
+  // The glow behind the preview is the picture itself, shrunk to a few pixels.
+  const glowRef = useRef<HTMLCanvasElement>(null);
+  const glowAt = useRef(0);
+  const paintGlow = useCallback((again = 0) => {
+    const now = performance.now();
+    if (!glowRef.current || !canvasRef.current?.width || now - glowAt.current < again) return;
+    glowAt.current = now;
+    const ctx = glowRef.current.getContext("2d")!;
+    ctx.clearRect(0, 0, 32, 32);
+    ctx.drawImage(canvasRef.current, 0, 0, 32, 32);
+  }, []);
+
+  // Pixels per unit of the preview. Drawn at exactly the size it's shown at (set below, once that is
+  // known), so the browser never has to shrink it, which would blur the letters.
+  const [sharp, setSharp] = useState(2);
+
   // 6. Draw the still preview.
   useEffect(() => {
     if (animating || !canvasRef.current || !input) return;
@@ -190,14 +207,14 @@ export default function Studio() {
     (async () => {
       if (await ensureFont(settings.font)) clearMeasureCache();
       if (cancelled || !canvasRef.current) return;
-      const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-      const { layout } = renderToCanvas(input, dpr, canvasRef.current);
+      const { layout } = renderToCanvas(input, sharp, canvasRef.current);
       setLayoutInfo(layout);
+      paintGlow();
     })();
     return () => {
       cancelled = true;
     };
-  }, [input, settings.font, animating]);
+  }, [input, settings.font, animating, paintGlow, sharp]);
 
   // 6b. Prepare the animation whenever its steps or look change.
   useEffect(() => {
@@ -221,7 +238,7 @@ export default function Studio() {
     (t: number) => {
       const c = canvasRef.current;
       if (!c || !prep) return;
-      const dpr = safeScale(prep.W, prep.H, Math.max(2, Math.min(3, window.devicePixelRatio || 1)));
+      const dpr = safeScale(prep.W, prep.H, sharp);
       const w = Math.round(prep.W * dpr);
       const h = Math.round(prep.H * dpr);
       if (c.width !== w || c.height !== h) {
@@ -229,8 +246,9 @@ export default function Studio() {
         c.height = h;
       }
       drawAnimFrame(c.getContext("2d")!, prep, t, dpr);
+      paintGlow(500); // twice a second is plenty for a blur
     },
-    [prep],
+    [prep, paintGlow, sharp],
   );
 
   // Start of the hold on a given step (where the editor's step is fully shown).
@@ -319,8 +337,17 @@ export default function Studio() {
   // Zoom: null means "fit to the stage"; a number is a fixed scale (1 = actual size).
   const [zoom, setZoom] = useState<number | null>(null);
   const scaleNow = zoom ?? fit;
-  const displayW = frame ? Math.floor(frame.W * scaleNow) : undefined;
-  const displayH = frame ? Math.floor(frame.H * scaleNow) : undefined;
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  // whole screen pixels, so one pixel of the picture is one pixel of the screen
+  const shownK = frame ? Math.floor(frame.W * scaleNow * dpr) / frame.W : 0;
+  const displayW = frame ? Math.round(frame.W * shownK) / dpr : undefined;
+  const displayH = frame ? Math.round(frame.H * shownK) / dpr : undefined;
+  useEffect(() => {
+    if (!shownK) return;
+    // while zooming or resizing, redraw only once it settles
+    const t = setTimeout(() => setSharp(Math.min(4, shownK)), 60);
+    return () => clearTimeout(t);
+  }, [shownK]);
   const zoomRef = useRef(scaleNow);
   zoomRef.current = scaleNow;
   const stepZoom = (dir: 1 | -1) => {
@@ -561,8 +588,6 @@ export default function Studio() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Stage: the grid lights up around the cursor, and the preview tilts toward it with a glare.
-  const stageBox = useRef<HTMLElement>(null);
   const [full, setFull] = useState(false);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   useEffect(() => {
@@ -571,36 +596,11 @@ export default function Studio() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [full]);
-  const onStageMove = (e: React.PointerEvent) => {
-    const el = stageBox.current;
-    if (!el || e.pointerType === "touch") return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--sx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--sy", `${e.clientY - r.top}px`);
-    const c = canvasRef.current?.getBoundingClientRect();
-    if (c && c.width) {
-      const px = Math.max(-1, Math.min(1, (e.clientX - (c.left + c.width / 2)) / (r.width / 2)));
-      const py = Math.max(-1, Math.min(1, (e.clientY - (c.top + c.height / 2)) / (r.height / 2)));
-      el.style.setProperty("--ry", `${(px * 5).toFixed(2)}deg`);
-      el.style.setProperty("--rx", `${(-py * 4).toFixed(2)}deg`);
-      el.style.setProperty("--gx", `${(((e.clientX - c.left) / c.width) * 100).toFixed(1)}%`);
-      el.style.setProperty("--gy", `${(((e.clientY - c.top) / c.height) * 100).toFixed(1)}%`);
-    }
-  };
-  const onStageLeave = () => {
-    const el = stageBox.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-    el.style.setProperty("--sx", "-999px");
-    el.style.setProperty("--sy", "-999px");
-  };
-
-  // Live needs a scene. Without one it brings Synthwave, and turning it off gives your background back.
+  // Live needs a scene or a wallpaper. Without one it brings Synthwave, and turning it off gives your background back.
   const beforeLive = useRef<{ from: Background; to: Background } | null>(null);
   const toggleLive = () => {
     const patch = motionPatch(settings, !live, typed);
-    if (!live && settings.background.kind !== "scene") {
+    if (!live && !canMove(settings.background)) {
       const to: Background = { kind: "scene", id: "outrun" };
       beforeLive.current = { from: settings.background, to };
       patch.background = to;
@@ -618,6 +618,7 @@ export default function Studio() {
     const b = settings.background;
     if (b.kind === "gradient") return (GRADIENTS.find((g) => g.id === b.id) ?? GRADIENTS[0]).stops;
     if (b.kind === "solid") return [b.color, b.color];
+    if (b.kind === "wallpaper") return WALLPAPERS.find((w) => w.id === b.id)!.plain;
     return ["#3ee68a", "#8f6dff"];
   })();
 
@@ -628,10 +629,10 @@ export default function Studio() {
   const lineCount = editorValue.split("\n").length;
   const ready = animating ? !!prep : !!hl;
   const stillReady = !!input;
-  const playStep = prep ? stepAt(prep, time) : 0;
 
   return (
     <div className="studio-bg min-h-screen bg-[var(--ink)] text-[var(--text)]">
+      <h1 className="sr-only">AlgoFrame Studio</h1>
       {/* ---------- top bar ---------- */}
       <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_96%,transparent)] px-3 sm:px-5">
         <span className="aurora-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]" aria-hidden="true" />
@@ -699,9 +700,6 @@ export default function Studio() {
       <main className="mx-auto grid w-full max-w-[1720px] gap-5 px-3 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(440px,1fr)] lg:items-start">
         {/* stage: stays in view while you scroll through the code and settings */}
         <section
-          ref={stageBox}
-          onPointerMove={onStageMove}
-          onPointerLeave={onStageLeave}
           style={{ "--g1": glowColors[0], "--g2": glowColors[Math.floor(glowColors.length / 2)], "--g3": glowColors[glowColors.length - 1] } as React.CSSProperties}
           className={`force-dark stage stage-live stage-ring flex flex-col overflow-hidden rounded-[24px] ${
             full
@@ -709,35 +707,32 @@ export default function Studio() {
               : "relative h-[58vh] min-h-[340px] lg:sticky lg:top-[84px] lg:h-[calc(100dvh-104px)]"
           }`}
         >
-          {/* grid spotlight that follows the cursor */}
-          <div className="stage-spot pointer-events-none absolute inset-0" aria-hidden="true" />
-          {/* live ambient glow, tinted with your background colours */}
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            <span className="stage-blob stage-blob-a" style={{ color: glowColors[0] }} />
-            <span className="stage-blob stage-blob-b" style={{ color: glowColors[glowColors.length - 1] }} />
-            <span className="stage-blob stage-blob-c" style={{ color: glowColors[Math.floor(glowColors.length / 2)] }} />
+          {/* the light your picture throws on the wall behind it: a tiny, blurred copy */}
+          <div className="stage-glow-box" aria-hidden="true">
+            <canvas
+              ref={glowRef}
+              width={32}
+              height={32}
+              className="stage-glow"
+              style={{ width: (displayW ?? 0) / 8, height: (displayH ?? 0) / 8 }}
+            />
           </div>
           {/* preview toolbar */}
           <div className="relative z-10 flex items-center justify-between gap-3 px-3 pt-3 sm:px-4 sm:pt-4">
             <div className="glass-pill flex min-w-0 items-center gap-2.5 font-mono text-[11.5px] text-[var(--muted)]">
-              <span className="flex items-center gap-1.5 rounded-full bg-[rgba(62,230,138,0.14)] px-2 py-0.5 font-bold text-[var(--ac)]">
-                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> {animating ? (playing ? "playing" : "paused") : "still"}
-              </span>
               {frame ? (
                 <>
-                  <span className="text-[var(--text)] max-[419px]:hidden">
-                    {exportW}×{exportH}
+                  <span className="whitespace-nowrap text-[var(--text)]" title="Size of the exported file">
+                    {exportW} × {exportH}
                   </span>
-                  {!animating && layoutInfo && (
-                    <span className="hidden sm:inline">
-                      {layoutInfo.fontSize}px
-                      {layoutInfo.fontSize !== settings.fontSize && <span className="text-[var(--tle)]"> · fitted</span>}
-                      {layoutInfo.wrapped && <span className="text-[var(--tle)]"> · wrapped</span>}
+                  {!animating && layoutInfo && (layoutInfo.wrapped || layoutInfo.fontSize !== settings.fontSize) && (
+                    <span className="hidden text-[var(--tle)] sm:inline">
+                      {layoutInfo.wrapped ? "wrapped" : `text fitted to ${layoutInfo.fontSize}px`}
                     </span>
                   )}
                 </>
               ) : (
-                <span className="max-[419px]:hidden">compiling…</span>
+                <span>compiling…</span>
               )}
             </div>
             <div className="md:hidden">
@@ -780,13 +775,12 @@ export default function Studio() {
               </button>
             </div>
           </div>
-          <div className={`relative min-h-0 flex-1 p-8 lg:p-12 ${animating ? "pb-24 lg:pb-28" : "pb-14 lg:pb-16"}`}>
+          <div className={`relative min-h-0 flex-1 px-5 pt-4 sm:px-8 lg:px-10 ${animating ? "pb-24" : "pb-6 lg:pb-8"}`}>
             <div ref={stageRef} className={`stage-scroll h-full min-h-0 w-full ${scaleNow > fit + 0.005 ? "overflow-auto" : "overflow-visible"}`}>
               <div className="flex min-h-full min-w-full w-max items-center justify-center">
-              <div className={`preview-tilt ${ready ? "" : "hidden"} ${zoom !== null && zoom > fit + 0.005 ? "no-tilt" : ""}`}>
-                <div key={lookKey} className="viewfinder stage-pop relative">
+              <div className={ready ? "" : "hidden"}>
+                <div key={lookKey} className="preview-card stage-pop relative">
                   <canvas ref={canvasRef} aria-label="Code image preview" className="preview-canvas block" style={{ width: displayW, height: displayH }} />
-                  <span className="preview-glare pointer-events-none absolute inset-0" aria-hidden="true" />
                   <span className="stage-scan pointer-events-none absolute inset-0" aria-hidden="true" />
                 </div>
               </div>
@@ -811,10 +805,8 @@ export default function Studio() {
                 prep={prep}
                 time={time}
                 playing={playing}
-                step={playStep}
                 onToggle={() => setPlaying((p) => !p)}
                 onSeek={seek}
-                exportSize={`${exportW}×${exportH}`}
               />
             )}
           </div>
@@ -1016,23 +1008,19 @@ function Player({
   prep,
   time,
   playing,
-  step,
   onToggle,
   onSeek,
-  exportSize,
 }: {
   prep: Prepared | null;
   time: number;
   playing: boolean;
-  step: number;
   onToggle: () => void;
   onSeek: (t: number) => void;
-  exportSize: string;
 }) {
   const dur = prep?.duration ?? 0;
   const t = Math.min(time, dur);
   const seg = prep ? segmentAt(prep, t) : null;
-  const label = !seg ? "" : seg.kind === "type" ? "typing…" : prep?.still ? "live scene" : "done";
+  const label = !seg ? "" : seg.kind === "type" ? "typing…" : prep?.still ? "live" : "done";
   return (
     <div className="pointer-events-auto flex w-full max-w-[640px] items-center gap-3 rounded-[14px] border-[1.5px] border-[var(--line-2)] bg-[rgba(21,18,29,0.94)] px-2.5 py-2 font-mono text-[11.5px] text-[var(--muted)] shadow-[0_3px_0_0_#000] backdrop-blur">
       <button
@@ -1206,7 +1194,7 @@ function CodeEditor({
                         style={{
                           color: t.color,
                           fontStyle: t.fontStyle && t.fontStyle & 1 ? "italic" : undefined,
-                          fontWeight: t.fontStyle && t.fontStyle & 2 ? 700 : undefined,
+                          fontWeight: t.fontStyle && t.fontStyle & 2 ? 600 : undefined,
                         }}
                       >
                         {t.content}
@@ -1314,7 +1302,7 @@ function LinkIcon() {
 
 /* ---------------------------------------------------------------- top bar pieces */
 
-/** Two on/off buttons: Live moves the scene, Animate types the code. Both off is a still image. */
+/** Two on/off buttons: Live moves the background, Animate types the code. Both off is a still image. */
 function MotionButtons({
   live,
   typing,
@@ -1329,7 +1317,7 @@ function MotionButtons({
   compact?: boolean;
 }) {
   const items = [
-    { label: "Live", on: live, onClick: onLive, icon: <LiveIcon />, tip: "Move the background scene" },
+    { label: "Live", on: live, onClick: onLive, icon: <LiveIcon />, tip: "Move the background" },
     { label: "Animate", on: typing, onClick: onTyping, icon: <PlayIcon />, tip: "Type the code out" },
   ];
   return (

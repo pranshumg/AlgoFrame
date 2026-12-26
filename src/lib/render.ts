@@ -4,7 +4,9 @@
 import { isScene, paintScene, sceneDataUrl } from "./scenes";
 import type { Highlighted, Token } from "./highlight";
 import type { Settings } from "./store";
-import { GRADIENTS, POST_SIZES } from "./options";
+import { CLOUD_FADE, GRADIENTS, POST_SIZES, fontWeight, hasItalics } from "./options";
+import { WALLPAPERS, paintWallpaper, wallpaperDataUrl } from "./wallpapers";
+import type { Background } from "./store";
 import { PLATFORM_LABEL, cardColor, ratingLabel, type ProblemCard } from "./problem";
 import { applyGlass, frameById, hasBar, opsToSVG, paintOps, shadowScale, NO_INSET, PIXEL_FONT_STACK, UI_FONT_STACK, type FrameCtx, type FrameDef } from "./frames";
 
@@ -73,10 +75,12 @@ const MAX_AUTO_W = 1800;
 const UI_FONT = `"Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 export function codeFont(fontStack: string, size: number, style = 0): string {
-  const italic = style & 1 ? "italic " : "";
-  const bold = style & 2 ? "700 " : "400 ";
-  return `${italic}${bold}${size}px ${fontStack}`;
+  const italic = style & 1 && hasItalics(fontStack) ? "italic " : "";
+  return `${italic}${style & 2 ? 700 : fontWeight(fontStack)} ${size}px ${fontStack}`;
 }
+
+/** Space Mono squeezes "fi" and "fl" into one letter, which breaks the columns: an invisible mark keeps them apart. */
+const apart = (text: string, fontStack: string) => (fontStack.startsWith('"Space Mono"') ? text.replace(/f(?=[filj])/g, "f\u200c") : text);
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function mctx(): CanvasRenderingContext2D {
@@ -122,7 +126,7 @@ export function textWidth(text: string, fontStack: string, size: number): number
   if (w100 === undefined) {
     const c = mctx();
     c.font = codeFont(fontStack, 100);
-    w100 = c.measureText(text).width;
+    w100 = c.measureText(apart(text, fontStack)).width;
     if (widthCache.size > 20000) widthCache.clear();
     widthCache.set(key, w100);
   }
@@ -550,13 +554,19 @@ export function isLight(hex: string): boolean {
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6;
 }
 
+/** Is the background so light that text drawn straight on it should be dark? */
+export function isLightBackground(b: Background): boolean {
+  if (b.kind === "solid") return isLight(b.color);
+  if (b.kind === "gradient") return GRADIENTS.find((g) => g.id === b.id)?.light === true;
+  if (b.kind === "wallpaper") return WALLPAPERS.find((w) => w.id === b.id)?.light === true;
+  return false;
+}
+
 function watermarkColor(inp: RenderInput, inside: boolean): string {
   const a = Math.min(1, Math.max(0.1, inp.s.watermarkOpacity ?? 0.8));
   // Inside the window: the theme's text colour, a little quieter. Outside: white, or black on a light colour.
   if (inside) return withAlpha(inp.hl.fg, a * 0.65);
-  const b = inp.s.background;
-  const dark = b.kind === "solid" && isLight(b.color);
-  return dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
+  return isLightBackground(inp.s.background) ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
 }
 
 
@@ -618,9 +628,20 @@ export function drawBackground(ctx: CanvasRenderingContext2D, inp: RenderInput, 
     g.stops.forEach((c, i) => grad.addColorStop(i / (g.stops.length - 1), c));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
+    for (const [x, y, r, color] of g.clouds ?? []) {
+      ctx.save();
+      ctx.scale(W, H); // round clouds stretch with the picture
+      const cloud = ctx.createRadialGradient(x, y, 0, x, y, r);
+      for (const [t, a] of CLOUD_FADE) cloud.addColorStop(t, color + a);
+      ctx.fillStyle = cloud;
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.restore();
+    }
   } else if (b.kind === "solid") {
     ctx.fillStyle = b.color;
     ctx.fillRect(0, 0, W, H);
+  } else if (b.kind === "wallpaper") {
+    paintWallpaper(ctx, b.id, W, H, inp.s.liveBg !== false && inp.time !== undefined ? { time: inp.time, loop: inp.loop } : {});
   } else if (b.kind === "scene") {
     const live = inp.s.liveBg !== false && inp.time !== undefined;
     paintScene(ctx, isScene(b.id) ? b.id : "space", W, H, live ? { time: inp.time, loop: inp.loop } : {});
@@ -639,13 +660,47 @@ export function drawWindow(ctx: CanvasRenderingContext2D, inp: RenderInput, win:
 const GLASS_BLUR = 18;
 function glassAmount(inp: RenderInput) {
   if (inp.s.background.kind === "none") return 0;
-  const fixed = frameById(inp.s.frame).fixedGlass;
-  if (fixed !== undefined) return fixed; // the Glass frame is always glass
-  return Math.min(0.9, Math.max(0, (inp.s.glass ?? 0) / 100));
+  const fixed = frameById(inp.s.frame).fixedGlass; // the Glass frame is always glass
+  const amount = fixed ?? Math.min(0.9, Math.max(0, (inp.s.glass ?? 0) / 100));
+  if (!amount) return 0;
+  // A dark theme over a light background (or the other way round) turns grey and the code fades into
+  // it. `most` is how see-through the window can get before that happens, so the slider ends there.
+  const own = brightness(inp.hl.bg), behind = backgroundBrightness(inp);
+  const limit = own < 0.5 ? 0.25 : 0.78;
+  const most = own < 0.5 === behind > limit ? (limit - own) / (behind - own) : 1;
+  return Math.min(amount, most * (amount / 0.9) ** 0.6);
+}
+
+function brightness(hex: string): number {
+  const h = hex.length < 7 ? "#" + [...hex.slice(1, 4)].map((c) => c + c).join("") : hex;
+  const n = parseInt(h.slice(1, 7), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+
+/** Average brightness of the background, 0 – 1, from a tiny picture of it. */
+const brightnessCache = new Map<string, number>();
+function backgroundBrightness(inp: RenderInput): number {
+  const key = JSON.stringify(inp.s.background);
+  let v = brightnessCache.get(key);
+  if (v === undefined) {
+    const c = document.createElement("canvas");
+    c.width = 32;
+    c.height = 20;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    drawBackground(ctx, { ...inp, time: undefined }, 32, 20);
+    const d = ctx.getImageData(0, 0, 32, 20).data;
+    v = 0;
+    for (let i = 0; i < d.length; i += 4) v += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    v /= (d.length / 4) * 255;
+    if (brightnessCache.size > 200) brightnessCache.clear();
+    brightnessCache.set(key, v);
+  }
+  return v;
 }
 
 export function drawGlyphs(ctx: CanvasRenderingContext2D, glyphs: Glyph[], fontStack: string, dx = 0, dy = 0) {
   ctx.textBaseline = "middle";
+  ctx.textRendering = "geometricPrecision"; // letters sit exactly where they were measured, at any size
   for (const g of glyphs) {
     if (g.alpha <= 0.003) continue;
     ctx.globalAlpha = Math.min(1, g.alpha);
@@ -656,7 +711,7 @@ export function drawGlyphs(ctx: CanvasRenderingContext2D, glyphs: Glyph[], fontS
       ctx.fillText(g.text, g.x + dx, g.y + dy);
     } else {
       ctx.textAlign = "left";
-      ctx.fillText(g.text, g.x + dx, g.y + dy);
+      ctx.fillText(apart(g.text, fontStack), g.x + dx, g.y + dy);
       if (g.style & 4) ctx.fillRect(g.x + dx, g.y + dy + g.size * 0.55, textWidth(g.text, fontStack, g.size), 1);
     }
   }
@@ -844,9 +899,20 @@ export function renderToSVG(inp: RenderInput): string {
         g.stops.map((c, i) => `<stop offset="${i / (g.stops.length - 1)}" stop-color="${c}"/>`).join("") +
         `</linearGradient>`,
     );
-    parts.push(`<rect id="bgfill" width="${L.W}" height="${L.H}" fill="url(#bg)"/>`);
+    const box = `width="${L.W}" height="${L.H}"`;
+    const clouds = (g.clouds ?? []).map(([x, y, r, color], i) => {
+      defs.push(
+        `<radialGradient id="bg${i}" cx="${x}" cy="${y}" r="${r}">` +
+          CLOUD_FADE.map(([t, a]) => `<stop offset="${t}" stop-color="${color}" stop-opacity="${(parseInt(a, 16) / 255).toFixed(3)}"/>`).join("") +
+          `</radialGradient>`,
+      );
+      return `<rect ${box} fill="url(#bg${i})"/>`;
+    });
+    parts.push(`<g id="bgfill"><rect ${box} fill="url(#bg)"/>${clouds.join("")}</g>`);
   } else if (b.kind === "solid") {
     parts.push(`<rect id="bgfill" width="${L.W}" height="${L.H}" fill="${esc(b.color)}"/>`);
+  } else if (b.kind === "wallpaper") {
+    parts.push(`<image id="bgfill" href="${wallpaperDataUrl(b.id, L.W, L.H, 2)}" width="${L.W}" height="${L.H}" preserveAspectRatio="none"/>`);
   } else if (b.kind === "scene") {
     const url = sceneDataUrl(isScene(b.id) ? b.id : "space", L.W, L.H, 2);
     parts.push(`<image id="bgfill" href="${url}" width="${L.W}" height="${L.H}" preserveAspectRatio="none"/>`);
@@ -904,18 +970,18 @@ export function renderToSVG(inp: RenderInput): string {
       const attrs = [
         `x="${cx.toFixed(2)}"`,
         `fill="${t.color ?? hl.fg}"`,
-        st & 1 ? `font-style="italic"` : "",
+        st & 1 && hasItalics(fontStack) ? `font-style="italic"` : "",
         st & 2 ? `font-weight="700"` : "",
         st & 4 ? `text-decoration="underline"` : "",
       ].filter(Boolean);
-      if (t.content.trim()) spans.push(`<tspan ${attrs.join(" ")}>${esc(t.content)}</tspan>`);
+      if (t.content.trim()) spans.push(`<tspan ${attrs.join(" ")}>${esc(apart(t.content, fontStack))}</tspan>`);
       cx += textWidth(t.content, fontStack, L.fontSize);
     }
     if (spans.length)
       lines.push(`<text y="${cy}" xml:space="preserve"${fade < 1 ? ` opacity="${fade}"` : ""}>${spans.join("")}</text>`);
   });
   parts.push(
-    `<g font-family='${esc(fontStack)}' font-size="${L.fontSize}" dominant-baseline="central">${lines.join("")}</g>`,
+    `<g font-family='${esc(fontStack)}' font-weight="${fontWeight(fontStack)}" font-size="${L.fontSize}" dominant-baseline="central">${lines.join("")}</g>`,
   );
 
   const right = x + w;

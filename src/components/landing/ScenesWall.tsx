@@ -1,24 +1,25 @@
 "use client";
 
-// Two rows of scene backgrounds gliding in opposite directions. Hover one and it comes alive.
+// A row of scenes and a row of wallpapers, gliding past each other. Hover one and it comes alive.
 
 import { useEffect, useRef, useState } from "react";
-import { paintScene, sceneDataUrl, SCENES, type SceneId } from "@/lib/scenes";
+import { movingPicture, MOVING, paintMoving, type Moving } from "@/lib/backgrounds";
 import { motionPaused } from "@/lib/motion";
 
-const W = 320;
-const H = 196;
-
-function Tile({ id, label }: { id: SceneId; label: string }) {
+function Tile({ item, W, H }: { item: Moving; W: number; H: number }) {
   const [src, setSrc] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0);
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setSrc(sceneDataUrl(id, W, H, 1.5)), 30);
-    return () => clearTimeout(t);
-  }, [id]);
+    let gone = false;
+    const t = setTimeout(() => movingPicture(item, W, H, 1.5).then((url) => !gone && setSrc(url)), 30);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [item, W, H]);
 
   const start = () => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -35,7 +36,7 @@ function Tile({ id, label }: { id: SceneId; label: string }) {
         raf.current = requestAnimationFrame(tick);
         return;
       }
-      paintScene(ctx, id, W, H, { time: (now - t0) / 1000, loop: 8 });
+      paintMoving(ctx, item, W, H, { time: (now - t0) / 1000, loop: 8 });
       raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
@@ -62,7 +63,7 @@ function Tile({ id, label }: { id: SceneId; label: string }) {
         className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${live ? "opacity-100" : "opacity-0"}`}
         aria-hidden="true"
       />
-      {/* a tiny code window sitting on the scene */}
+      {/* a tiny code window sitting on it */}
       <div className="absolute left-1/2 top-1/2 w-[58%] -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-white/10 bg-[#14121c]/90 p-2.5 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.7)] transition duration-500 group-hover:scale-[1.06]">
         <div className="mb-2 flex gap-1">
           <i className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" />
@@ -76,7 +77,7 @@ function Tile({ id, label }: { id: SceneId; label: string }) {
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-3.5 pb-2.5 pt-8">
-        <span className="text-[13px] font-semibold text-white">{label}</span>
+        <span className="text-[13px] font-semibold text-white">{item.label}</span>
         <span className={`pix flex items-center gap-1.5 text-[9.5px] ${live ? "text-[var(--ac)]" : "text-white/60"}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${live ? "pulse-dot bg-[var(--ac)]" : "bg-white/50"}`} />
           {live ? "playing" : "hover me"}
@@ -87,15 +88,14 @@ function Tile({ id, label }: { id: SceneId; label: string }) {
 }
 
 export default function ScenesWall() {
-  const half = Math.ceil(SCENES.length / 2);
-  const rows = [SCENES.slice(0, half), SCENES.slice(half)];
   return (
     <div className="wall-mask space-y-5">
-      {rows.map((row, r) => (
+      {[MOVING.scene, MOVING.wallpaper].map((items, r) => (
         <div key={r} className="wall-row overflow-hidden">
-          <div className={`wall-track flex w-max gap-5 ${r ? "wall-rev" : ""}`}>
-            {[...row, ...row].map((sc, k) => (
-              <Tile key={`${sc.id}-${k}`} id={sc.id} label={sc.label} />
+          {/* the time follows the length, so both rows glide at the same speed */}
+          <div className={`wall-track flex w-max gap-5 ${r ? "wall-rev" : ""}`} style={{ animationDuration: `${items.length * 4.6}s` }}>
+            {[...items, ...items].map((item, k) => (
+              <Tile key={`${item.id}-${k}`} item={item} W={380} H={232} />
             ))}
           </div>
         </div>

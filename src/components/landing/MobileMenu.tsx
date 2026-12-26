@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FRAMES } from "@/lib/frames";
 import { SCENES } from "@/lib/scenes";
+import { WALLPAPERS } from "@/lib/wallpapers";
 
 const BURGER = ["#######", ".......", "#######", ".......", "#######"];
 const CROSS = ["##...##", ".##.##.", "...#...", ".##.##.", "##...##"];
@@ -68,12 +69,12 @@ export function MobileMenu({ active }: { active?: "frames" | "scenes" | "vscode"
           </Link>
           <Link href="/scenes" className={item(active === "scenes")} onClick={close} tabIndex={open ? 0 : -1}>
             <span className="flex items-center gap-2">
-              Scenes
+              Backgrounds
               <b className="pix rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
                 live
               </b>
             </span>
-            <span className="pix text-[11px] text-[var(--faint)]">{SCENES.length}</span>
+            <span className="pix text-[11px] text-[var(--faint)]">{SCENES.length + WALLPAPERS.length}</span>
           </Link>
           <Link href="/vscode" className={item(active === "vscode")} onClick={close} tabIndex={open ? 0 : -1}>
             VS Code

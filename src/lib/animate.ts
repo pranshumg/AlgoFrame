@@ -247,12 +247,6 @@ export function segmentAt(P: Prepared, t: number): Segment {
   return P.segments.find((s) => tt >= s.start && tt <= s.end) ?? P.segments[P.segments.length - 1];
 }
 
-/** Which step the playhead is on (or heading to, during a morph). For the UI. */
-export function stepAt(P: Prepared, t: number): number {
-  const s = segmentAt(P, t);
-  return s.kind === "morph" ? (t - s.start) / (s.end - s.start) < 0.5 ? s.from : s.to : s.step;
-}
-
 // ---------- drawing ----------
 
 const CARET = "#3ee68a";

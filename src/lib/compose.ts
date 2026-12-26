@@ -6,6 +6,7 @@ import {
   drawMarks,
   drawWindow,
   isLight,
+  isLightBackground,
   layout,
   placeGlyphs,
   type Layout,
@@ -109,8 +110,8 @@ export function drawSlide(ctx: CanvasRenderingContext2D, deck: Deck, i: number, 
   clearAll(ctx);
   // Slides are full pages, so "no background" uses the theme's own colour (a PDF would turn it black).
   const bg = base.s.background;
-  const back = bg.kind === "none" ? base.hl.bg : bg.kind === "solid" ? bg.color : "";
-  const ink = back && isLight(back) ? "0,0,0" : "255,255,255"; // footer text that stays readable
+  const back = base.hl.bg;
+  const ink = (bg.kind === "none" ? isLight(back) : isLightBackground(bg)) ? "0,0,0" : "255,255,255"; // footer text that stays readable
   if (bg.kind === "none") {
     ctx.fillStyle = back;
     ctx.fillRect(0, 0, W, H);

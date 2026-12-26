@@ -19,7 +19,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
 <p align="center">
   <b><a href="https://algoframe.pranshumg.dev/studio">Open the studio</a></b> ·
   <b><a href="https://algoframe.pranshumg.dev/frames">Frames</a></b> ·
-  <b><a href="https://algoframe.pranshumg.dev/scenes">Scenes</a></b> ·
+  <b><a href="https://algoframe.pranshumg.dev/scenes">Backgrounds</a></b> ·
   <b><a href="#whats-inside">What's inside</a></b> ·
   <b><a href="#run-it-on-your-computer">Run locally</a></b>
 </p>
@@ -31,7 +31,7 @@ Frames, live scenes and typing animations for your solutions. Free, no sign-up, 
 ## Quick start
 
 1. Open **[the studio](https://algoframe.pranshumg.dev/studio)** and paste your solution. The language is picked from the filename.
-2. Pick a **frame**, a **theme** and a **background**: a gradient, a live scene, a solid colour or transparent.
+2. Pick a **frame**, a **theme** and a **background**: a gradient, a wallpaper, a live scene, a solid colour or transparent.
 3. Press **Copy image** and paste it anywhere, or turn on **Live** or **Animate** for an MP4 or GIF.
 
 That's it. No account, no upload, no watermark unless you add your own.
@@ -52,10 +52,11 @@ ext install pranshumg.algoframe
 | --- | --- | --- |
 | **27 frames** | MacBook, iPhone, Android, terminal, comic, 8-bit, glass, ticket, polaroid and more, in five styles | [browse →](https://algoframe.pranshumg.dev/frames) |
 | **36 live scenes** | Event horizon, aurora, liquid metal, graph network, synthwave, planet rise, deep sea, code rain… drawn in code and looping in videos | [browse →](https://algoframe.pranshumg.dev/scenes) |
-| **26 themes** | Tokyo Night, Dracula, One Dark Pro, Catppuccin, GitHub, black & white and more, highlighted by Shiki | [try →](https://algoframe.pranshumg.dev/studio) |
+| **12 wallpapers** | Desktop-style pictures with real light and shadow: silky waves, glass circles, sand dunes, flowing ink. They move too | [browse →](https://algoframe.pranshumg.dev/scenes#show=wallpapers) |
+| **26 themes** | Tokyo Night, Dracula, One Dark Pro, Catppuccin, GitHub, black & white and more. Types, functions and parameters keep the same colour everywhere | [try →](https://algoframe.pranshumg.dev/studio) |
 | **24 languages** | C++, Python, Java, Rust, Go, TypeScript and more, picked automatically from the filename | [try →](https://algoframe.pranshumg.dev/studio) |
-| **8 code fonts** | JetBrains Mono, Fira Code, IBM Plex Mono, Space Mono and more, all self-hosted | [try →](https://algoframe.pranshumg.dev/studio) |
-| **Live and Animate** | **Live** moves the scene, **Animate** types your code out. Use one or both, exported as MP4 or a looping GIF | [try →](https://algoframe.pranshumg.dev/studio) |
+| **11 code fonts** | JetBrains Mono, Cascadia Code, Geist Mono, Victor Mono, Fira Code and more, all self-hosted | [try →](https://algoframe.pranshumg.dev/studio) |
+| **Live and Animate** | **Live** moves the scene or wallpaper, **Animate** types your code out. Use one or both, exported as MP4 or a looping GIF | [try →](https://algoframe.pranshumg.dev/studio) |
 | **Problem cards** | Paste a Codeforces, LeetCode, AtCoder or CodeChef link and get the name, rating and tags above your code | [try →](https://algoframe.pranshumg.dev/studio) |
 | **Carousels** | Split long code into slides: a PDF for LinkedIn, or a zip of PNGs for X and Instagram | [try →](https://algoframe.pranshumg.dev/studio) |
 
@@ -91,13 +92,19 @@ Every frame is drawn live with your theme and font, so it always matches your co
 
 ## Scenes
 
-<img src="docs/readme/scenes.png" alt="A wall of AlgoFrame's live scenes: Event horizon, Planet rise, City lights, Synthwave, Liquid metal, Crystal prism, Desert dunes and Night peaks" width="100%">
+<img src="docs/readme/scenes.png" alt="A wall of AlgoFrame's live scenes: Warp speed, Galaxy, Event horizon, Planet rise, City lights, Crystal prism, Desert dunes, Night peaks and Aurora" width="100%">
 
 36 backgrounds drawn entirely in code, so they're sharp at any size and loop seamlessly in GIF and MP4 exports:
 
 | Space | Cities & tech | Nature | Light | Anime-style | Wild |
 | --- | --- | --- | --- | --- | --- |
 | Deep space<br>Warp speed<br>Galaxy<br>Event horizon<br>Planet rise<br>Wormhole | City lights<br>Synthwave<br>Circuit<br>Code rain<br>Graph network<br>Pixel hills<br>Retro arcade | Aurora<br>Volcano night<br>Deep sea<br>Ocean breeze<br>Desert dunes<br>Night peaks<br>Fireflies<br>Campfire | Sakura sky<br>Paper planes<br>Snowfall<br>Bubbles | Sakura rooftop<br>Neon rain<br>Comet sky<br>Dusk train<br>Lantern festival<br>Power aura | Holo silk<br>Liquid metal<br>Crystal prism<br>Thunderstorm<br>Comic burst |
+
+### Wallpapers
+
+<img src="docs/readme/wallpapers.png" alt="The 12 wallpapers: Tide, Canyon, Lagoon, Dawn, Bloom, Halo, Silk, Haze, Dunes, Glass, Ink and Mono" width="100%">
+
+They move in Live too. For something plainer there are **24 gradients**, 8 of them soft pastels.
 
 ### Premium scenes
 
@@ -197,8 +204,14 @@ npm start
 | --- | --- |
 | `src/lib/render.ts` | The renderer. `layout()` works out sizes and line wrapping, `drawFrame()` draws to a canvas, and `renderToSVG()` writes an SVG from the same layout. |
 | `src/lib/frames.ts` | Every frame design, drawn as shapes for both canvas and SVG. |
+| `src/lib/syntax.ts` | Works out what each word is: a type, a function, a parameter… |
+| `src/lib/themes.ts` | The colours of the 26 themes. |
 | `src/lib/scenes.ts` | The 36 live scenes, cached in layers so they stay smooth. |
-| `src/lib/highlight*.ts` | Shiki in a Web Worker. Themes and languages load only when first used. |
+| `src/lib/backgrounds.ts` | Scenes and wallpapers as one list, for the galleries. |
+| `src/lib/wallpapers.ts` | The 12 wallpapers. |
+| `src/lib/scene-art.ts` | The artwork of the scenes that are drawn on the graphics card. |
+| `src/lib/gl.ts` | Runs the WebGL shaders behind both. |
+| `src/lib/highlight*.ts` | Shiki in a Web Worker. Languages load only when first used. |
 | `src/lib/animate.ts` | The typing animation. |
 | `src/lib/exporters.ts` | MP4 and GIF export. |
 | `src/lib/compose.ts`, `pdf.ts` | Carousel slides and the PDF writer. |
@@ -207,7 +220,7 @@ npm start
 | `src/app/api/problem/route.ts` | Fetches a problem's public name, rating and tags. |
 | `src/components/Studio.tsx` | The studio: editor, live preview and exports. |
 | `src/components/Controls.tsx` | The settings panel. |
-| `src/components/FrameGallery.tsx`, `SceneGallery.tsx` | The Frames and Scenes pages. |
+| `src/components/FrameGallery.tsx`, `SceneGallery.tsx` | The Frames and Backgrounds pages. |
 | `extensions/vscode/` | The VS Code extension. |
 | `src/components/landing/` | The landing page: pixel wordmark, feature reel, scenes wall and more. |
 

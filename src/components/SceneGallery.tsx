@@ -1,25 +1,26 @@
 "use client";
 
-// The scene gallery (/scenes): every live background, playing. A big stage shows the picked
-// scene behind real code (yours, when you come from the studio), and the grid below plays each
-// scene when you hover it. "Use this scene" opens the studio with it, keeping your settings.
+// The backgrounds page (/scenes): every scene and wallpaper, playing full screen, and below that
+// behind real code (yours, when you come from the studio). "Use this scene" opens the studio with
+// it, keeping your settings.
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { paintScene, prepareScene, SCENES, type SceneId } from "@/lib/scenes";
+import { MOVING, paintMoving, prepareMoving, type Moving } from "@/lib/backgrounds";
+import type { SceneId } from "@/lib/scenes";
+import type { WallpaperId } from "@/lib/wallpapers";
 import { fontStack } from "@/lib/options";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { clearMeasureCache, drawBackground, drawForeground, layout, usesGlass, drawFrame, type RenderInput, clearAll } from "@/lib/render";
-import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, type Settings } from "@/lib/store";
+import { DEFAULTS, decodeSettings, encodeSettings, motionOf, motionPatch, type Background, type Settings } from "@/lib/store";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { firstLines } from "@/lib/annotate";
 import { Arrow, Footer, Nav, WRAP } from "./landing/Landing";
 import { motionPaused } from "@/lib/motion";
 
-type Cat = "all" | "space" | "tech" | "nature" | "light" | "anime" | "epic";
+type Cat = "space" | "tech" | "nature" | "light" | "anime" | "epic";
 const CATS: { id: Cat; label: string; color: string }[] = [
-  { id: "all", label: "All", color: "#f3eff9" },
   { id: "space", label: "Space", color: "#8f6dff" },
   { id: "tech", label: "City & tech", color: "#59c9ff" },
   { id: "nature", label: "Nature", color: "#3ee68a" },
@@ -27,7 +28,7 @@ const CATS: { id: Cat; label: string; color: string }[] = [
   { id: "anime", label: "Anime", color: "#ff7ab8" },
   { id: "epic", label: "Epic", color: "#ff9a3c" },
 ];
-const CAT_OF: Record<SceneId, Exclude<Cat, "all">> = {
+const CAT_OF: Record<SceneId, Cat> = {
   space: "space",
   warp: "space",
   galaxy: "space",
@@ -69,19 +70,19 @@ const BLURB: Record<SceneId, string> = {
   space: "Nebula clouds, twinkling stars and a ringed planet. A shooting star crosses now and then.",
   warp: "Stars stream past from the centre, like the jump to lightspeed.",
   galaxy: "A two-armed spiral galaxy, slowly turning.",
-  wormhole: "Glowing rings rush toward you while sparks spiral out of a bright core.",
+  wormhole: "Falling into a spiral of glowing gas, with sparks streaming past.",
   city: "A night skyline under the moon, warning lights blinking and traffic streaking past.",
   circuit: "A circuit board with glowing traces, chips and pulses of light racing along them.",
   pixel: "Pixel-art night: blinking stars, drifting clouds and rolling hills.",
-  sakura: "Soft sky, drifting clouds and cherry-blossom petals falling past.",
-  planes: "A bright summer sky, fluffy clouds and paper planes gliding by with dotted trails.",
+  sakura: "A soft pastel sky, a cherry branch and blossom petals falling past.",
+  planes: "A bright summer sky with soft clouds, and paper planes gliding by with dotted trails.",
   snowfall: "A winter evening: snowy mountains, a cabin with warm windows, frosted pines and snow falling softly.",
   bubbles: "Pastel mint, lilac and peach, with shimmering soap bubbles floating up.",
   sea: "A bright day at sea: a sailboat rocking, gulls gliding and sunlight glinting on the waves.",
-  dunes: "Warm dunes, drifting clouds and sand blowing in the wind.",
+  dunes: "Moonlit sand dunes under a full moon and the Milky Way.",
   peaks: "Moonlit mountain ranges fading into the mist, with stars twinkling overhead.",
   forest: "A misty pine forest under the moon, with fireflies glowing and fading as they wander.",
-  storm: "Rolling clouds, slanted rain and lightning cracking across the sky.",
+  storm: "Heavy clouds, slanted rain and lightning cracking across the sky.",
   embers: "A campfire under the stars, flames flickering and sparks drifting up.",
   comic: "Bold rays turning behind halftone dots, straight out of a comic.",
   rooftop: "A school rooftop at sunset, with blossom petals blowing past the railing.",
@@ -95,13 +96,28 @@ const BLURB: Record<SceneId, string> = {
   abyss: "Light shafts sway down into the deep while glowing jellyfish pulse their way up.",
   outrun: "A striped retro sun, neon-edged mountains, palm trees and a glowing grid racing toward you.",
   coderain: "Columns of glowing code pour down the screen in two layers of depth.",
-  holo: "Iridescent colours drift behind glossy silk ribbons, finished with fine film grain.",
+  holo: "Glossy folds of film that shift through pink, blue and mint as they move.",
   graph: "A breadth-first search lights up a network hop by hop, labelling every node with its distance.",
-  chrome: "Liquid chrome blobs merge and split, reflecting a bright sky and a warm floor.",
+  chrome: "Drops of liquid chrome drift and melt together, reflecting a bright sky and a dusky floor.",
   volcano: "Lava runs down glowing channels while the crater throws sparks and a lit plume of smoke.",
   planetrise: "A ringed gas giant with drifting cloud bands and two little moons, rising over a cratered horizon.",
   arcade: "Pixel aliens march in formation while your ship fires back, with a score ticking up and CRT scanlines.",
   prism: "A turning crystal splits white light into rainbow beams that sweep across the dark.",
+};
+
+const WALLPAPER_BLURB: Record<WallpaperId, string> = {
+  tide: "Sheets of blue, violet and pink folding over each other like slow waves.",
+  canyon: "Warm layers of orange, coral and deep red, lit from above.",
+  lagoon: "Mint and teal waves sinking into deep water.",
+  dawn: "The softest waves: peach, pink, lilac and pale blue.",
+  bloom: "A flower of glossy petals, from orange through pink to blue.",
+  halo: "Glowing rings, from midnight blue to a warm centre.",
+  silk: "Sheer ribbons of blue and violet light on black.",
+  haze: "Pastel light drifting through soft folds.",
+  dunes: "Orange sand dunes at sunset, with ripples and long shadows.",
+  glass: "Colourful see-through circles floating over each other.",
+  ink: "Orange and blue running into each other like ink in water.",
+  mono: "Shiny black folds. Quiet, dark and simple.",
 };
 
 const SAMPLE = {
@@ -117,11 +133,20 @@ cout << lo << "\\n";`,
   filename: "solution.cpp",
 };
 
-const label = (id: SceneId) => SCENES.find((s) => s.id === id)?.label ?? id;
+/** Without the label, as it is saved in settings. */
+const background = ({ kind, id }: Moving) => ({ kind, id }) as Background;
+
+/** What a link asks for: `show=wallpapers` or `show=scenes`, or else the studio's own background. */
+function fromHash(hash: string, bg?: Background): Moving | undefined {
+  const show = /[#&]show=(scene|wallpaper)s/.exec(hash)?.[1] as Moving["kind"] | undefined;
+  if (bg?.kind !== "scene" && bg?.kind !== "wallpaper") return show && MOVING[show][0];
+  if (show && show !== bg.kind) return MOVING[show][0];
+  return MOVING[bg.kind].find((x) => x.id === bg.id);
+}
 
 export default function SceneGallery() {
   const [base, setBase] = useState<Partial<Settings> | null>(null);
-  const [sel, setSel] = useState<SceneId>(SCENES[0].id);
+  const [sel, setSel] = useState<Moving>(MOVING.scene[0]);
   const [hl, setHl] = useState<Highlighted | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ratio, setRatio] = useState(0.6); // height ÷ width of the stage picture
@@ -129,10 +154,9 @@ export default function SceneGallery() {
   // Coming from the studio: its settings ride along in the link.
   useEffect(() => {
     const fromLink = decodeSettings(window.location.hash);
-    if (fromLink) {
-      setBase(fromLink);
-      if (fromLink.background?.kind === "scene") setSel(fromLink.background.id);
-    }
+    if (fromLink) setBase(fromLink);
+    const first = fromHash(window.location.hash, fromLink?.background);
+    if (first) setSel(first);
   }, []);
 
   const font = base?.font ?? DEFAULTS.font;
@@ -154,8 +178,8 @@ export default function SceneGallery() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [font, theme, src.code, src.lang]);
 
-  // The scene is read from a ref, so switching scenes doesn't rebuild the code window.
-  const stageScene = useRef<SceneId>(sel);
+  // The background is read from a ref, so switching doesn't rebuild the code window.
+  const stageScene = useRef<Moving>(sel);
   stageScene.current = sel;
   const stageSize = useRef<{ w: number; h: number; k: number } | null>(null);
 
@@ -203,7 +227,7 @@ export default function SceneGallery() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     stageSize.current = { w: L.W, h: L.H, k: dpr };
     const draw = (time?: number) => {
-      const frame = { ...input, s: { ...input.s, background: { kind: "scene" as const, id: stageScene.current } }, time, loop: 12 };
+      const frame = { ...input, s: { ...input.s, background: background(stageScene.current) }, time, loop: 12 };
       if (glass) return drawFrame(ctx, frame, L, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       clearAll(ctx);
@@ -213,7 +237,7 @@ export default function SceneGallery() {
     };
     let raf = 0;
     let seen = false;
-    let drawnScene: SceneId | null = null;
+    let drawnScene: Moving | null = null;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     io.observe(c);
     const t0 = performance.now();
@@ -235,9 +259,9 @@ export default function SceneGallery() {
     };
   }, [input]);
 
-  // A scene picked here opens in the studio with Live on, moving just like it does on this page.
-  const hrefFor = (id: SceneId) => {
-    const s = { ...DEFAULTS, ...(base ?? {}), background: { kind: "scene", id } } as Settings;
+  // A background picked here opens in the studio with Live on, moving just like it does on this page.
+  const hrefFor = (b: Moving) => {
+    const s = { ...DEFAULTS, ...(base ?? {}), background: background(b) } as Settings;
     return `/studio#s=${encodeSettings({ ...s, ...motionPatch(s, true, motionOf(s).typing) })}`;
   };
 
@@ -249,7 +273,7 @@ export default function SceneGallery() {
       <main>
       <Theatre sel={sel} onSelect={setSel} hrefFor={hrefFor} />
 
-      {/* your code over the scene */}
+      {/* your code over it */}
       <section id="try" className="relative scroll-mt-20 overflow-hidden py-20">
         <div className="glow-violet pointer-events-none absolute left-1/2 top-1/2 h-[700px] w-[1200px] -translate-x-1/2 -translate-y-1/2 opacity-60" />
         <div className={`${WRAP} relative`}>
@@ -261,7 +285,7 @@ export default function SceneGallery() {
               Behind <span className="shine-text">{base?.code?.trim() ? "your" : "real"} code.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-[34rem] text-[15px] leading-relaxed text-[var(--muted)]">
-              Exactly what the studio draws: the window is still, the scene keeps moving.
+              Exactly what the studio draws: the window is still, the background keeps moving.
               {base?.code?.trim() ? " This is your code from the studio." : ""}
             </p>
           </div>
@@ -269,11 +293,11 @@ export default function SceneGallery() {
           <div className="scene-stage force-dark relative mx-auto mt-12" style={{ maxWidth: Math.min(920, 780 / ratio) }}>
             <div className="deck rounded-[24px]">
               <div className="overflow-hidden rounded-[23px] bg-[var(--ink)]">
-                <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={`${label(sel)} scene behind your code`} />
+                <canvas ref={canvas} className="block h-auto w-full" role="img" aria-label={`${sel.label} behind your code`} />
               </div>
             </div>
             <span className="pix absolute left-4 top-4 flex items-center gap-1.5 rounded-[7px] bg-black/55 px-2.5 py-1.5 text-[10px] text-white backdrop-blur">
-              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> live · {label(sel)}
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[var(--ac)]" /> live · {sel.label}
             </span>
           </div>
         </div>
@@ -286,16 +310,18 @@ export default function SceneGallery() {
 }
 
 /**
- * The full-screen theatre: the picked scene fills the screen, live. Switching wipes the new
- * scene in with a growing circle from where you clicked. It plays through the scenes on its own
+ * The full-screen theatre: the picked background fills the screen, live. Switching wipes the new
+ * one in with a growing circle from where you clicked. It plays through its list on its own
  * (paused while you hover the dock) and follows the arrow keys.
  */
-function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: SceneId) => void; hrefFor: (id: SceneId) => string }) {
+function Theatre({ sel, onSelect, hrefFor }: { sel: Moving; onSelect: (b: Moving) => void; hrefFor: (b: Moving) => string }) {
   const box = useRef<HTMLElement>(null);
+  const list = MOVING[sel.kind];
+  const idx = list.indexOf(sel);
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
-  const shown = useRef<SceneId>(sel); // what the back canvas plays
-  const incoming = useRef<SceneId | null>(null);
+  const shown = useRef<Moving>(sel); // what the back canvas plays
+  const incoming = useRef<Moving | null>(null);
   const [wipe, setWipe] = useState<{ n: number; x: number; y: number } | null>(null);
   const [auto, setAuto] = useState(true);
   const hold = useRef(false);
@@ -305,10 +331,10 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   const AUTO_MS = 7000;
   const theatreSize = useRef<{ w: number; h: number; k: number } | null>(null);
 
-  // Build a scene's layers ahead of time at the theatre's size, so switching to it is instant.
-  const prepare = (id: SceneId) => {
+  // Build a background's layers ahead of time at the theatre's size, so switching to it is instant.
+  const prepare = (b: Moving) => {
     const z = theatreSize.current;
-    if (z && z.w > 0) prepareScene(id, z.w, z.h, z.k);
+    if (z && z.w > 0) prepareMoving(b, z.w, z.h, z.k);
   };
 
   // After each switch (once the wipe is done), get the next and previous scenes ready.
@@ -316,9 +342,8 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
   const arrived = useRef(false);
   useEffect(() => {
     const t = setTimeout(() => {
-      const i = SCENES.findIndex((x) => x.id === sel);
-      prepare(SCENES[(i + 1) % SCENES.length].id);
-      prepare(SCENES[(i - 1 + SCENES.length) % SCENES.length].id);
+      prepare(list[(idx + 1) % list.length]);
+      prepare(list[(idx - 1 + list.length) % list.length]);
     }, arrived.current ? 1200 : 3000);
     arrived.current = true;
     return () => clearTimeout(t);
@@ -338,7 +363,8 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     let size = { w: 0, h: 0, k: 1 };
     const fit = (c: HTMLCanvasElement) => {
       const r = c.getBoundingClientRect();
-      const k = Math.min(1.5, window.devicePixelRatio || 1);
+      // enough to look sharp, without asking a laptop for millions of pixels sixty times a second
+      const k = Math.min(1.5, window.devicePixelRatio || 1, Math.max(0.75, Math.sqrt(1.7e6 / Math.max(1, r.width * r.height))));
       if (c.width !== Math.round(r.width * k) || c.height !== Math.round(r.height * k)) {
         c.width = Math.round(r.width * k);
         c.height = Math.round(r.height * k);
@@ -346,12 +372,12 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       size = { w: r.width, h: r.height, k };
       theatreSize.current = size;
     };
-    const paint = (c: HTMLCanvasElement | null, id: SceneId, t?: number) => {
+    const paint = (c: HTMLCanvasElement | null, b: Moving, t?: number) => {
       if (!c) return;
       fit(c);
       const ctx = c.getContext("2d")!;
       ctx.setTransform(size.k, 0, 0, size.k, 0, 0);
-      paintScene(ctx, id, size.w, size.h, t === undefined ? {} : { time: t, loop: 12 });
+      paintMoving(ctx, b, size.w, size.h, t === undefined ? {} : { time: t, loop: 12 });
     };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -371,9 +397,9 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
         if (bar.current) bar.current.style.width = `${Math.min(100, p * 100)}%`;
         if (p >= 1) {
           lastAuto.current = now;
-          const i = SCENES.findIndex((x) => x.id === (incoming.current ?? shown.current));
+          const last = incoming.current ?? shown.current, all = MOVING[last.kind];
           origin.current = { x: 50, y: 50 };
-          onSelect(SCENES[(i + 1) % SCENES.length].id);
+          onSelect(all[(all.indexOf(last) + 1) % all.length]);
         }
       } else if (hold.current) {
         lastAuto.current = now - (bar.current ? (parseFloat(bar.current.style.width) || 0) * AUTO_MS / 100 : 0);
@@ -408,24 +434,22 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // browser shortcuts, like Alt+← for Back
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const i = SCENES.findIndex((x) => x.id === sel);
       origin.current = { x: e.key === "ArrowRight" ? 100 : 0, y: 50 };
-      onSelect(SCENES[(i + (e.key === "ArrowRight" ? 1 : SCENES.length - 1)) % SCENES.length].id);
+      onSelect(list[(idx + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length]);
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [sel, onSelect]);
+  }, [list, idx, onSelect]);
 
-  const go = (id: SceneId, e?: React.MouseEvent) => {
+  const go = (b: Moving, e?: React.MouseEvent) => {
     if (e && box.current) {
       const r = box.current.getBoundingClientRect();
       origin.current = { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
     }
-    if (id !== sel) onSelect(id);
+    if (b !== sel) onSelect(b);
   };
   const step = (d: number, e: React.MouseEvent) => {
-    const i = SCENES.findIndex((x) => x.id === sel);
-    go(SCENES[(i + d + SCENES.length) % SCENES.length].id, e);
+    go(list[(idx + d + list.length) % list.length], e);
   };
 
   // keep the playing scene's thumbnail in view: centre it in the strip whenever it changes
@@ -437,9 +461,12 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
     el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
   }, [sel]);
 
-  const cat = CATS.find((c) => c.id === CAT_OF[sel])!;
-  const idx = SCENES.findIndex((x) => x.id === sel);
-  const name = label(sel);
+  // switching between scenes and wallpapers returns to the one you left
+  const left = useRef({ scene: MOVING.scene[0], wallpaper: MOVING.wallpaper[0] });
+  left.current[sel.kind] = sel;
+
+  const tag = sel.kind === "scene" ? CATS.find((c) => c.id === CAT_OF[sel.id])! : null;
+  const name = sel.label;
 
   return (
     <section ref={box} className="theatre force-dark relative isolate flex min-h-[calc(100svh-60px)] flex-col overflow-hidden sm:min-h-[calc(100svh-68px)]">
@@ -455,27 +482,40 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
       <div className="theatre-shade pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
 
       <div className={`${WRAP} relative flex flex-1 flex-col justify-center py-14`}>
-        <p className="eyebrow flex items-center gap-2 text-white/80">
-          <span className="pulse-dot h-2 w-2 rounded-full bg-[var(--ac)]" />
-          {SCENES.length} live scenes · now playing
-        </p>
-        <h1 key={sel} className="theatre-title display mt-5 text-[clamp(54px,10vw,148px)] leading-[0.88] text-white" aria-label={name}>
+        <div className="flex w-max gap-1 rounded-full border border-white/15 bg-black/55 p-1" role="group" aria-label="Kind of background">
+          {(["scene", "wallpaper"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={sel.kind === kind}
+              onClick={(e) => sel.kind !== kind && go(left.current[kind], e)}
+              className={`h-9 rounded-full px-4 text-[13.5px] font-semibold transition ${
+                sel.kind === kind ? "bg-white text-[#0b0a0f]" : "text-white/75 hover:text-white"
+              }`}
+            >
+              {kind === "scene" ? "Scenes" : "Wallpapers"} <span className="ml-0.5 tabular-nums opacity-60">{MOVING[kind].length}</span>
+            </button>
+          ))}
+        </div>
+        <h1 key={`${sel.kind}-${sel.id}`} className="theatre-title display mt-5 text-[clamp(54px,10vw,148px)] leading-[0.88] text-white" aria-label={name}>
           {name.split("").map((ch, i) => (
             <span key={i} className="theatre-ch" style={{ animationDelay: `${i * 28}ms` }} aria-hidden="true">
               {ch === " " ? "\u00a0" : ch}
             </span>
           ))}
         </h1>
-        <div key={`m-${sel}`} className="tab-in mt-6 flex max-w-[38rem] flex-col gap-5">
+        <div key={`m-${sel.kind}-${sel.id}`} className="tab-in mt-6 flex max-w-[38rem] flex-col gap-5">
           <p className="flex items-center gap-3 text-[16.5px] leading-relaxed text-white/80">
-            <span className="tag shrink-0 rounded-md px-2 py-1 text-[var(--ink)]" style={{ background: cat.color }}>
-              {cat.label}
-            </span>
-            {BLURB[sel]}
+            {tag && (
+              <span className="tag shrink-0 rounded-md px-2 py-1 text-[var(--ink)]" style={{ background: tag.color }}>
+                {tag.label}
+              </span>
+            )}
+            {sel.kind === "scene" ? BLURB[sel.id] : WALLPAPER_BLURB[sel.id]}
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href={hrefFor(sel)} className="btn btn-ac btn-lg btn-shine">
-              Use this scene <Arrow />
+              Use this {sel.kind} <Arrow />
             </Link>
             <a href="#try" className="btn btn-lg !border-white/20 !bg-black/60">
               See it behind code
@@ -494,32 +534,32 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
         onPointerLeave={() => (hold.current = false)}
       >
         <div className={`${WRAP} flex items-center gap-3 py-3`}>
-          <button type="button" onClick={(e) => step(-1, e)} className="theatre-arrow" aria-label="Previous scene">
+          <button type="button" onClick={(e) => step(-1, e)} className="theatre-arrow" aria-label="Previous background">
             ‹
           </button>
           <div ref={strip} className="no-scrollbar relative flex flex-1 gap-2 overflow-x-auto px-1 py-1">
-            {SCENES.map((sc, i) => {
-              const on = sc.id === sel;
+            {list.map((sc, i) => {
+              const on = sc === sel;
               return (
                 <button
                   key={sc.id}
                   type="button"
-                  onClick={(e) => go(sc.id, e)}
-                  onPointerEnter={() => prepare(sc.id)}
-                  onFocus={() => prepare(sc.id)}
+                  onClick={(e) => go(sc, e)}
+                  onPointerEnter={() => prepare(sc)}
+                  onFocus={() => prepare(sc)}
                   title={sc.label}
                   aria-pressed={on}
                   className={`theatre-thumb relative h-[46px] w-[74px] shrink-0 overflow-hidden rounded-[9px] border-[1.5px] transition ${
                     on ? "border-[var(--ac)]" : "border-white/10 opacity-60 hover:opacity-100"
                   }`}
                 >
-                  <DockThumb i={i} />
+                  <DockThumb i={sel.kind === "scene" ? i : MOVING.scene.length + i} />
                   {on && <span ref={bar} className="absolute bottom-0 left-0 h-[3px] w-0 bg-[var(--ac)]" />}
                 </button>
               );
             })}
           </div>
-          <button type="button" onClick={(e) => step(1, e)} className="theatre-arrow" aria-label="Next scene">
+          <button type="button" onClick={(e) => step(1, e)} className="theatre-arrow" aria-label="Next background">
             ›
           </button>
           <button
@@ -537,12 +577,12 @@ function Theatre({ sel, onSelect, hrefFor }: { sel: SceneId; onSelect: (id: Scen
 }
 
 /**
- * The small pictures in the strip come from one ready-made image (6 per row, in the order of
- * SCENES), because drawing all of them on arrival made the first scene stutter.
- * Changed, added or reordered a scene? Make public/scene-thumbs.webp again (148 × 92 each).
+ * The small pictures in the strip come from one ready-made image (6 per row: SCENES, then
+ * WALLPAPERS), because drawing all of them on arrival made the first scene stutter.
+ * Changed, added or reordered one? Make public/scene-thumbs.webp again (148 × 92 each).
  */
 function DockThumb({ i }: { i: number }) {
-  const rows = Math.ceil(SCENES.length / 6);
+  const rows = Math.ceil((MOVING.scene.length + MOVING.wallpaper.length) / 6);
   return (
     <span
       className="block h-full w-full bg-white/5"

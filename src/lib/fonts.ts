@@ -1,6 +1,6 @@
 "use client";
 
-import { fontFamilyName } from "./options";
+import { fontFamilyName, fontWeight } from "./options";
 
 const loaded = new Set<string>();
 let uiFonts: Promise<unknown> | null = null;
@@ -22,15 +22,30 @@ export async function ensureFont(fontId: string): Promise<boolean> {
   await ensureUiFonts();
   const fam = fontFamilyName(fontId);
   if (!fam || loaded.has(fam)) return false;
+  const normal = fontWeight(`"${fam}"`);
   try {
     await Promise.all([
-      document.fonts.load(`400 16px "${fam}"`),
+      document.fonts.load(`${normal} 16px "${fam}"`),
       document.fonts.load(`700 16px "${fam}"`),
-      document.fonts.load(`italic 400 16px "${fam}"`),
+      document.fonts.load(`italic ${normal} 16px "${fam}"`),
     ]);
   } catch {
     // Font failed to load (offline, blocked): Canvas falls back to the system monospace.
   }
   loaded.add(fam);
   return true;
+}
+
+/** Does this device have Apple's SF Mono? Then that is what "System Mono" shows. */
+export function hasSFMono(): boolean {
+  const c = document.createElement("canvas").getContext("2d");
+  if (!c) return false;
+  const width = (font: string) => {
+    c.font = `100px ${font}`;
+    return c.measureText("illicit MW").width;
+  };
+  const without = width("serif");
+  if (width(`"SF Mono", SFMono-Regular, serif`) !== without) return true;
+  // Safari only offers it under its general name
+  return /Mac|iPhone|iPad/.test(navigator.userAgent) && width("ui-monospace, serif") !== without;
 }

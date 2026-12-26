@@ -15,6 +15,7 @@ import FeatureReel from "./FeatureReel";
 import CtaWall from "./CtaWall";
 import { FRAMES } from "@/lib/frames";
 import { SCENES } from "@/lib/scenes";
+import { WALLPAPERS } from "@/lib/wallpapers";
 import { THEMES } from "@/lib/options";
 
 export const WRAP = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
@@ -60,7 +61,7 @@ export function Nav({ active }: { active?: "frames" | "scenes" | "vscode" }) {
               href="/scenes"
               className={`${link} inline-flex items-center gap-1.5 ${active === "scenes" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
             >
-              Scenes
+              Backgrounds
               <b className="pix flex items-center gap-1 rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
                 live
               </b>
@@ -307,13 +308,13 @@ function ScenesSection() {
     <section id="scenes" className="relative scroll-mt-16 overflow-hidden py-16 sm:py-20">
       <div className={WRAP}>
         <SectionHeader
-          eyebrow={`${SCENES.length} live scenes · hover to play`}
+          eyebrow={`${SCENES.length} scenes · ${WALLPAPERS.length} wallpapers · hover to play`}
           title={
             <>
               Backgrounds that <span className="verdict-word">move.</span>
             </>
           }
-          sub="Black holes, city lights, thunderstorms, campfires. Drawn in code, looping perfectly in your GIFs and videos."
+          sub="Galaxies, northern lights, neon streets and desktop-style wallpapers. All of them loop perfectly in your GIFs and videos."
         />
       </div>
       <Reveal delay={150} className="mt-12">
@@ -321,7 +322,7 @@ function ScenesSection() {
       </Reveal>
       <Reveal delay={200} className="mt-10 flex justify-center">
         <Link href="/scenes" className="btn btn-lg btn-edge">
-          See all scenes <Arrow />
+          See all backgrounds <Arrow />
         </Link>
       </Reveal>
     </section>
@@ -380,7 +381,7 @@ export function Footer() {
           {[
             { href: "/studio", label: "Studio" },
             { href: "/frames", label: "Frames" },
-            { href: "/scenes", label: "Scenes" },
+            { href: "/scenes", label: "Backgrounds" },
             { href: "/vscode", label: "VS Code" },
             { href: "/#features", label: "Features" },
           ].map((l) => (
