@@ -33,7 +33,7 @@ export default function Studio() {
   const [hl, setHl] = useState<Highlighted | null>(null);
   const [layoutInfo, setLayoutInfo] = useState<Layout | null>(null);
   const [scale, setScale] = useState<Scale>(2);
-  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; ok: boolean; at?: { left: number; top: number }; leaving?: boolean } | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,14 +52,18 @@ export default function Studio() {
   const abortRef = useRef<AbortController | null>(null);
   const [carousel, setCarousel] = useState(false);
 
-  // "Accepted" celebration after a successful export or copy.
-  const [win, setWin] = useState<{ n: number; label: string }>({ n: 0, label: "" });
-  const celebrate = useCallback((label: string) => setWin((w) => ({ n: w.n + 1, label })), []);
-
   const notify = useCallback((msg: string, ok = true) => {
-    setToast({ msg, ok });
+    // With enough room it sits between the pills at the top of the preview, so it never covers the
+    // picture or the player. Otherwise it stays at the bottom of the screen.
+    const box = stageRef.current?.closest(".stage")?.getBoundingClientRect();
+    const at = box && box.width >= 660 && window.innerWidth >= 1024 && { left: box.left + box.width / 2, top: Math.max(0, box.top) + 16 };
+    setToast({ msg, ok, at: at || undefined });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2600);
+    // Fade out with the text still in place, then empty it.
+    toastTimer.current = setTimeout(() => {
+      setToast({ msg, ok, at: at || undefined, leaving: true });
+      toastTimer.current = setTimeout(() => setToast(null), 450);
+    }, 2600);
   }, []);
 
   // Auto-save: remembers the work in this browser, but only once something changes, so just opening
@@ -444,7 +448,6 @@ export default function Studio() {
       const name = `${baseName}${scale > 1 && !shrunk ? `@${scale}x` : ""}.png`;
       download(blob, name);
       notify(shrunk ? `Saved ${name} · too big for ${scale}x, so made smaller` : `Saved ${name}`);
-      celebrate("PNG exported");
     } catch {
       notify("Export failed", false);
     } finally {
@@ -496,7 +499,6 @@ export default function Studio() {
     const name = `${baseName}.svg`;
     download(new Blob([renderToSVG(input)], { type: "image/svg+xml" }), name);
     notify(`Saved ${name}`);
-    celebrate("SVG exported");
   };
 
   const copyImage = async () => {
@@ -504,9 +506,8 @@ export default function Studio() {
       if (!("ClipboardItem" in window)) throw new Error("unsupported");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob() })]);
       notify("Image copied to clipboard");
-      celebrate("Copied to clipboard");
     } catch {
-      notify("Your browser blocked copying images. Use Export PNG in the menu next to Copy.", false);
+      notify("Copying was blocked. Use Export PNG.", false);
     }
   };
 
@@ -551,7 +552,6 @@ export default function Studio() {
       }
       download(blob, `${baseName}.${ext}`);
       notify(`Saved ${baseName}.${ext} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`);
-      celebrate(`${ext.toUpperCase()} exported`);
     } catch (e) {
       if (e instanceof Cancelled) notify("Export cancelled", false);
       else notify(e instanceof Error ? e.message : "Export failed", false);
@@ -604,7 +604,7 @@ export default function Studio() {
       const to: Background = { kind: "scene", id: "outrun" };
       beforeLive.current = { from: settings.background, to };
       patch.background = to;
-      notify("Added the Synthwave scene. Pick any other under Canvas.");
+      notify("Added Synthwave. Change it in Canvas.");
     } else if (live) {
       if (beforeLive.current?.to === settings.background) patch.background = beforeLive.current.from;
       beforeLive.current = null;
@@ -796,8 +796,6 @@ export default function Studio() {
             </div>
           </div>
 
-          {win.n > 0 && <Accepted key={win.n} label={win.label} />}
-
           {/* animation player */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
             {animating && (
@@ -983,20 +981,30 @@ export default function Studio() {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[11px] border-[1.5px] bg-[var(--panel-2)] px-4 py-2.5 text-sm font-medium shadow-[0_3px_0_0_var(--edge)] transition-all duration-300 ${
-          toast ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
-        } ${toast && !toast.ok ? "border-[var(--wa)]" : "border-[var(--ac)]"}`}
+        style={toast?.at ? { ...toast.at, bottom: "auto" } : undefined}
+        className={`toast force-dark pointer-events-none fixed bottom-6 left-1/2 z-50 flex w-max max-w-[min(440px,calc(100vw-32px))] items-center gap-2.5 rounded-[20px] py-2 pl-2 pr-4 text-[13.5px] font-semibold leading-snug text-[var(--text)] ${
+          toast && !toast.leaving ? "toast-on" : ""
+        }`}
       >
         {toast && (
-          <span
-            className={`rounded-[5px] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--ink)] ${
-              toast.ok ? "bg-[var(--ac)]" : "bg-[var(--wa)]"
-            }`}
-          >
-            {toast.ok ? "AC" : "WA"}
-          </span>
+          <>
+            <span
+              className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#0b0a12] ${
+                toast.ok ? "bg-[var(--ac)]" : "bg-[var(--wa)]"
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={toast.ok ? "M3 7.4 5.8 10 11 4.4" : "M7 3.2v4.4M7 10.7v.1"} />
+              </svg>
+            </span>
+            <span>
+              {toast.msg.split(" · ")[0]}
+              {toast.msg.includes(" · ") && (
+                <span className="ml-2 font-medium text-[var(--muted)]">{toast.msg.split(" · ").slice(1).join(" · ")}</span>
+              )}
+            </span>
+          </>
         )}
-        {toast?.msg}
       </div>
     </div>
   );
@@ -1479,54 +1487,6 @@ function FramesIcon() {
       <rect x="3" y="13" width="8" height="8" rx="2" />
       <rect x="13" y="13" width="8" height="8" rx="2" />
     </svg>
-  );
-}
-
-/* ---------------------------------------------------------------- celebration */
-
-// Pixel confetti: fixed directions so every burst looks the same (no random flicker on re-render).
-const CONFETTI = Array.from({ length: 44 }, (_, i) => {
-  const a = (i / 44) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.35;
-  const d = 150 + ((i * 37) % 110);
-  const colors = ["#3ee68a", "#8f6dff", "#ff9a3c", "#59c9ff", "#ffd84a", "#ff5c7a"];
-  return {
-    dx: Math.cos(a) * d,
-    dy: Math.sin(a) * d * 0.75 - 30,
-    r: ((i * 53) % 360) - 180,
-    size: 6 + (i % 3) * 3,
-    color: colors[i % colors.length],
-    delay: (i % 6) * 18,
-  };
-});
-
-/** "ACCEPTED" verdict stamp with a burst of pixel confetti. Shown once, then fades away. */
-function Accepted({ label }: { label: string }) {
-  return (
-    <div className="accepted pointer-events-none absolute inset-0 z-20 grid place-items-center" aria-hidden="true">
-      <div className="relative">
-        {CONFETTI.map((c, i) => (
-          <i
-            key={i}
-            className="confetti absolute left-1/2 top-1/2"
-            style={
-              {
-                width: c.size,
-                height: c.size,
-                background: c.color,
-                ["--dx" as string]: `${c.dx}px`,
-                ["--dy" as string]: `${c.dy}px`,
-                ["--r" as string]: `${c.r}deg`,
-                animationDelay: `${c.delay}ms`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
-        <div className="accepted-stamp flex flex-col items-center gap-2 rounded-[20px] border-2 border-[var(--ac)] bg-[color-mix(in_srgb,var(--ink)_82%,transparent)] px-8 py-5 shadow-[0_0_60px_-10px_var(--ac)] backdrop-blur-md">
-          <span className="display text-[44px] leading-none text-[var(--ac)] [text-shadow:0_0_24px_rgba(62,230,138,0.6)]">Accepted</span>
-          <span className="pix text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">✓ {label}</span>
-        </div>
-      </div>
-    </div>
   );
 }
 
