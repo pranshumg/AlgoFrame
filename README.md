@@ -27,9 +27,16 @@ It's free, with no account and no watermark unless you add your own.
 
 Select your code, right-click and choose **Open in AlgoFrame**. Get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe), or press **Ctrl / Cmd + P** in VS Code and paste:
 
+<img src="docs/readme/code-vscode.png" alt="ext install pranshumg.algoframe" width="484" />
+
+<details>
+<summary>Show code</summary>
+
 ```
 ext install pranshumg.algoframe
 ```
+
+</details>
 
 ## Frame a whole README
 
@@ -118,12 +125,21 @@ Scenes and wallpapers are drawn in code, so they stay sharp at any size, move in
 
 You need **Node.js 18.18 or newer**.
 
+<img src="docs/readme/code-install.png" alt="git clone AlgoFrame, cd AlgoFrame, npm install, npm run dev" width="580" />
+
+<details>
+<summary>Show code</summary>
+
 ```bash
 git clone https://github.com/pranshumg/AlgoFrame.git
 cd AlgoFrame
 npm install
 npm run dev
 ```
+
+</details>
+
+<sub>Framed with AlgoFrame's own [Markdown page](https://algoframe.pranshumg.dev/markdown).</sub>
 
 Then open http://localhost:3000. For a production build, use `npm run build` and `npm start`.
 
