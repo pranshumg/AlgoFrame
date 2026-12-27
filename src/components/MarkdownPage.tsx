@@ -64,8 +64,15 @@ const pick = (from: Partial<Design>): Partial<Design> =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** `own` holds only what was changed for this block, so the rest keeps following the whole file. */
-type Mark = { skip: boolean; own: Partial<Design> };
+/** What a block turns into: a picture with its code in a dropdown, or just the picture. */
+type Output = "code" | "image";
+const OUTPUTS: { value: Output; label: string }[] = [
+  { value: "code", label: "Image + code" },
+  { value: "image", label: "Image only" },
+];
+
+/** `own` holds only what was changed for this block, so the rest keeps following the whole file. So does `out`. */
+type Mark = { skip: boolean; own: Partial<Design>; out?: Output };
 const NO_MARK: Mark = { skip: false, own: {} };
 
 /** The file and how it looks. `at` is the block being styled, or null for all of them. */
@@ -94,7 +101,7 @@ function follow(old: CodeBlock[], now: CodeBlock[]): (number | null)[] {
 }
 
 /** What was open here last time, kept in this browser. */
-type Saved = { text: string; name: string; file: boolean; mode: "code" | "image"; style: Partial<Design>; marks: Mark[] };
+type Saved = { text: string; name: string; file: boolean; mode: Output; style: Partial<Design>; marks: Mark[] };
 const SAVE_KEY = "algoframe.markdown.v1";
 
 function load(): Partial<Saved> {
@@ -222,10 +229,12 @@ const Editor = forwardRef<
   );
 });
 
+type TabsProps<T> = { label: string; value: T | null; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; small?: boolean };
+
 /** Two choices in a glass pill, like the other buttons on the stage. */
-function Tabs<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[] }) {
+function Tabs<T extends string>({ label, value, onChange, options, small }: TabsProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className="glass-pill flex h-10 items-center gap-0.5 !px-1 text-[13px] font-semibold">
+    <div role="radiogroup" aria-label={label} className={`glass-pill flex shrink-0 items-center gap-0.5 font-semibold ${small ? "h-8 !px-[3px] text-[12px]" : "h-10 !px-1 text-[13px]"}`}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -233,7 +242,7 @@ function Tabs<T extends string>({ label, value, onChange, options }: { label: st
           role="radio"
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors ${
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full transition-colors ${small ? "h-[26px] px-2.5" : "h-8 px-3.5"} ${
             o.value === value ? "bg-[#f3eff9] text-[#0b0a0f]" : "text-[var(--muted)] hover:text-[var(--text)]"
           }`}
         >
@@ -254,7 +263,7 @@ export default function MarkdownPage() {
   const [name, setName] = useState("README.md");
   const [isFile, setIsFile] = useState(false); // opened from a file: shown as it is, not edited here
   const [tab, setTab] = useState<"text" | "images">("images");
-  const [mode, setMode] = useState<"code" | "image">("code");
+  const [mode, setMode] = useState<Output>("code");
   const [shots, setShots] = useState<(Shot | undefined)[]>([]);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -333,7 +342,9 @@ export default function MarkdownPage() {
         change({
           marks: live.current.blocks.map((_, i) => {
             const m = was.marks![i];
-            return m && typeof m === "object" ? { skip: m.skip === true, own: pick(sanitize(m.own)) } : NO_MARK;
+            if (!m || typeof m !== "object") return NO_MARK;
+            const out = OUTPUTS.find((o) => o.value === m.out)?.value;
+            return { skip: m.skip === true, own: pick(sanitize(m.own)), ...(out && { out }) };
           }),
         });
       if (!live.current.blocks.length) setTab("text");
@@ -351,9 +362,18 @@ export default function MarkdownPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const outputs = marks.map((m) => m.out ?? mode);
+  const setOutput = (i: number, out: Output) => {
+    change({ marks: marks.map(({ out: _, ...m }, j) => (j === i ? (out === mode ? m : { ...m, out }) : marks[j])) });
+    setNote(null);
+  };
+
   // What each block should look like, as text to compare. A JPEG can't have see-through corners, so "Image only"
   // keeps them sharp, and shows it. Live and Animate don't matter in a still picture.
-  const looks = useMemo(() => blocks.map((_, i) => JSON.stringify({ ...designOf(doc, i), liveBg: 0, anim: 0, mode })), [doc, blocks, mode]);
+  const looks = useMemo(
+    () => blocks.map((_, i) => JSON.stringify({ ...designOf(doc, i), liveBg: 0, anim: 0, mode: marks[i].out ?? mode })),
+    [doc, blocks, marks, mode],
+  );
 
   // Auto-save, a moment after the last change and again when the page closes.
   const save = useRef(() => {});
@@ -407,7 +427,7 @@ export default function MarkdownPage() {
           shot = { code: codes[i], look: looks[i], url: "", blob: null, width: 0, height: 0, solid: false, corner: 0 };
           try {
             const design = designOf(live.current, i);
-            const { canvas, layout, corner } = await draw(blocks[i], design, SCALE, mode === "code");
+            const { canvas, layout, corner } = await draw(blocks[i], design, SCALE, outputs[i] === "code");
             const blob = await toBlob(canvas);
             if (off) return;
             shot = { ...shot, blob, url: URL.createObjectURL(blob), width: Math.round(layout.W), height: Math.round(layout.H), solid: design.background.kind !== "none", corner };
@@ -428,6 +448,17 @@ export default function MarkdownPage() {
 
   const chosen = blocks.map((_, i) => i).filter((i) => !marks[i].skip);
   const drawing = !ready || chosen.some((i) => shots[i]?.look !== looks[i]);
+  // the switch for all blocks shows nothing picked when they differ
+  const inUse = [...new Set((chosen.length ? chosen : blocks.map((_, i) => i)).map((i) => outputs[i]))];
+  const shared = inUse.length > 1 ? null : (inUse[0] ?? mode);
+  const hint =
+    at !== null && marks[at].skip
+      ? "This block isn't ticked, so it stays as code."
+      : at === null && shared === null
+        ? "Your blocks have different choices. Pick one here to use it for all of them."
+        : (at === null ? shared : outputs[at]) === "code"
+          ? `Adds a “Show code” dropdown under ${at === null ? "each" : "this"} image. For GitHub and other sites that allow HTML.`
+          : `${at === null ? "Plain image links" : "A plain image link"}, for any site that shows Markdown images.`;
   const count = chosen.filter((i) => shots[i]?.blob).length;
 
   const notify = (msg: string, ok = true) => setNote({ msg, ok });
@@ -459,12 +490,12 @@ export default function MarkdownPage() {
           pictures.push(null);
           continue;
         }
-        const { data, ext } = mode === "code" ? { data: await bytes(shot.blob), ext: "png" } : await drawAlone(b, designOf(doc, i));
+        const { data, ext } = outputs[i] === "code" ? { data: await bytes(shot.blob), ext: "png" } : await drawAlone(b, designOf(doc, i));
         const path = `${FOLDER}/${String(++n).padStart(digits, "0")}-${b.lang}.${ext}`;
         files[path] = data;
-        pictures.push({ path, width: shot.width });
+        pictures.push({ path, width: shot.width, code: outputs[i] === "code" });
       }
-      files[name] = new TextEncoder().encode(writeMarkdown(text, blocks, pictures, mode === "code"));
+      files[name] = new TextEncoder().encode(writeMarkdown(text, blocks, pictures));
       const zip = zipSync(files, { level: 0 }); // the pictures are already compressed
       const url = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
       const a = document.createElement("a");
@@ -670,10 +701,11 @@ export default function MarkdownPage() {
                       const picked = at === i;
                       return (
                         <li key={i} className="mx-auto w-fit min-w-[min(100%,420px)] max-w-full">
-                          <div className="mb-3 flex h-7 items-center gap-3">
+                          <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
                             <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
                               <input type="checkbox" checked={on} onChange={() => toggle(i)} className="h-4 w-4 shrink-0 accent-[var(--ac)]" />
                               <span className="truncate text-[14px] font-semibold">{b.title || "Code"}</span>
+                              <span className="hidden shrink-0 font-mono text-[12px] text-[rgba(243,239,249,0.6)] sm:inline">line {b.from + 1}</span>
                             </label>
                             {Object.keys(marks[i].own).length > 0 && (
                               <button
@@ -685,7 +717,11 @@ export default function MarkdownPage() {
                                 Reset design
                               </button>
                             )}
-                            <span className="ml-auto shrink-0 font-mono text-[12px] text-[rgba(243,239,249,0.6)]">line {b.from + 1}</span>
+                            {on && picked && (
+                              <div className="ml-auto">
+                                <Tabs small label={`What you get for ${b.title || "Code"}, line ${b.from + 1}`} value={outputs[i]} onChange={(o) => setOutput(i, o)} options={OUTPUTS} />
+                              </div>
+                            )}
                           </div>
                           {s?.url ? (
                             <button
@@ -723,18 +759,19 @@ export default function MarkdownPage() {
             <div className="relative z-10 px-3 pb-3 sm:px-4 sm:pb-4">
               <div className="rounded-[20px] border border-white/[0.07] bg-[rgba(15,13,22,0.9)] p-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]">
                 <div className="flex flex-col items-center gap-3 sm:flex-row">
-                  <Tabs
-                    label="What you get"
-                    value={mode}
-                    onChange={(m) => {
-                      setMode(m);
-                      setNote(null);
-                    }}
-                    options={[
-                      { value: "code", label: "Image + code" },
-                      { value: "image", label: "Image only" },
-                    ]}
-                  />
+                  {/* it changes every block, so it goes away while you style just one */}
+                  {at === null && (
+                    <Tabs
+                      label="What you get for all blocks"
+                      value={shared}
+                      onChange={(m) => {
+                        setMode(m);
+                        change({ marks: marks.map(({ out: _, ...m }) => m) });
+                        setNote(null);
+                      }}
+                      options={OUTPUTS}
+                    />
+                  )}
                   <button
                     type="button"
                     className="btn btn-ac h-11 w-full shrink-0 justify-center text-[15px] sm:w-auto sm:flex-1"
@@ -745,10 +782,7 @@ export default function MarkdownPage() {
                   </button>
                 </div>
                 <p role="status" className={`mt-2.5 px-1 text-[12.5px] leading-snug ${note && !note.ok ? "text-[var(--wa)]" : "text-[var(--muted)]"}`}>
-                  {note?.msg ??
-                    (mode === "code"
-                      ? "Adds a “Show code” dropdown under each image. For GitHub and other sites that allow HTML."
-                      : "Plain image links, for any site that shows Markdown images.")}
+                  {note?.msg ?? hint}
                 </p>
               </div>
             </div>

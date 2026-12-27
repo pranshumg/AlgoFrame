@@ -141,7 +141,8 @@ export function findBlocks(md: string): CodeBlock[] {
   return out;
 }
 
-export type Picture = { path: string; width: number };
+/** `code` adds the code in a dropdown under the picture. */
+export type Picture = { path: string; width: number; code: boolean };
 /** What a screen reader says, and what shows if the picture can't load. */
 export function altText(b: CodeBlock): string {
   const start = b.code.split("\n").find((l) => l.trim())!.trim();
@@ -154,10 +155,9 @@ const escapeMd = (s: string) => s.replace(/[\\`*_{}[\]<>()#!|~$]/g, "\\$&");
 
 /**
  * The same file with pictures in place of the blocks. `pictures[i]` is for `blocks[i]`; null keeps the code.
- * `withCode` adds the code in a dropdown under each picture. That is HTML, which not every site allows,
- * so without it the picture is a plain Markdown image.
+ * The dropdown with the code is HTML, which not every site allows, so without it the picture is a plain Markdown image.
  */
-export function writeMarkdown(md: string, blocks: CodeBlock[], pictures: (Picture | null)[], withCode: boolean): string {
+export function writeMarkdown(md: string, blocks: CodeBlock[], pictures: (Picture | null)[]): string {
   const lines = splitLines(md);
   const out: string[] = [];
   let at = 0;
@@ -169,8 +169,8 @@ export function writeMarkdown(md: string, blocks: CodeBlock[], pictures: (Pictur
     const add = (s: string) => out.push(s ? b.rest + s : b.rest.trimEnd());
     // A picture right under a line of text would join that paragraph.
     if (!/\S\s+$/.test(b.first.replace(/>/g, "")) && lines[b.from - 1]?.replace(/^(?: {0,3}> ?)*/, "").trim()) add("");
-    out.push(b.first + (withCode ? `<img src="${p.path}" alt="${escapeHtml(altText(b))}" width="${p.width}" />` : `![${escapeMd(altText(b))}](${p.path})`));
-    if (withCode) {
+    out.push(b.first + (p.code ? `<img src="${p.path}" alt="${escapeHtml(altText(b))}" width="${p.width}" />` : `![${escapeMd(altText(b))}](${p.path})`));
+    if (p.code) {
       const block = lines.slice(b.from, b.to);
       const fence = /(`{3,}|~{3,})/.exec(block[0].slice(b.first.length))![1];
       add("");

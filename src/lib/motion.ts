@@ -42,5 +42,5 @@ export function whenShown(): Promise<void> {
 // computer to itself. The deadline is only a safety net, in case the intro never finishes.
 let introUntil = 0;
 export const introPlaying = () => performance.now() < introUntil;
-export const startIntro = (maxMs = 6000) => void (introUntil = performance.now() + maxMs);
+export const startIntro = (maxMs: number) => void (introUntil = performance.now() + maxMs);
 export const endIntro = () => void (introUntil = 0);

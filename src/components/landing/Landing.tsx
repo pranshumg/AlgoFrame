@@ -7,7 +7,6 @@ import { NavLinks, type Page } from "./NavLinks";
 import HeroWordmark from "./HeroWordmark";
 import FramesRing from "./FramesRing";
 import HeroFan from "./HeroFan";
-import HeroParticles from "./HeroParticles";
 import { GithubStarButton, REPO_URL } from "./GithubPill";
 import ScenesWall from "./ScenesWall";
 import { Magnetic, RotatingWord, VerdictStamp } from "./Fx";
@@ -73,8 +72,7 @@ function Hero() {
         <span className="hero2-blob hero2-blob-c" />
       </div>
       <div className="hero2-floor" aria-hidden="true" />
-      <HeroParticles />
-      <div className="hero2-spot" aria-hidden="true" />
+      <div className="hero2-dots" aria-hidden="true" />
 
       <div className={`${WRAP} relative z-10 flex flex-col items-center pt-20 text-center sm:pt-28`}>
 

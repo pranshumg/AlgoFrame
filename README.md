@@ -38,7 +38,7 @@ Drop a README or blog post into the **[Markdown page](https://algoframe.pranshum
 <img src="docs/readme/markdown.jpg" alt="The same README before and after: plain code blocks on the left, framed images on the right" width="100%">
 
 - Every setting from the studio works here. Style all the blocks together, or click one to give it its own design.
-- The original code stays in a **Show code** dropdown under each image, so people can still copy it.
+- Pick **Image + code** or **Image only** for each block. Image + code adds a **Show code** dropdown under the image, so people can still copy it.
 
 ## Frames
 
