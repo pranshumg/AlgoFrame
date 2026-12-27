@@ -31,9 +31,14 @@ Select your code, right-click and choose **Open in AlgoFrame**. Get it from the 
 ext install pranshumg.algoframe
 ```
 
-### In your Markdown
+## Frame a whole README
 
-Drop a README or blog post into the **[Markdown page](https://algoframe.pranshumg.dev/markdown)**. Style them all with the same settings as the studio, or click one to give it its own design. You get the file back with every code block framed and the original code in a dropdown under each image.
+Drop a README or blog post into the **[Markdown page](https://algoframe.pranshumg.dev/markdown)** and get it back with every code block framed.
+
+<img src="docs/readme/markdown.jpg" alt="The same README before and after: plain code blocks on the left, framed images on the right" width="100%">
+
+- Every setting from the studio works here. Style all the blocks together, or click one to give it its own design.
+- The original code stays in a **Show code** dropdown under each image, so people can still copy it.
 
 ## Frames
 
