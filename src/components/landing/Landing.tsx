@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Logo } from "../Logo";
 import { ThemeToggle } from "../ThemeToggle";
 import { MobileMenu } from "./MobileMenu";
+import { NavLinks, type Page } from "./NavLinks";
 import HeroWordmark from "./HeroWordmark";
 import FramesRing from "./FramesRing";
 import HeroFan from "./HeroFan";
@@ -30,6 +31,7 @@ export default function Landing() {
       <FramesSection />
       <ScenesSection />
       <FeatureReel />
+      <MarkdownSection />
       <FinalCta />
       </main>
       <Footer />
@@ -40,38 +42,14 @@ export default function Landing() {
 /* ---------------------------------------------------------------- nav */
 
 /** Site navbar. Links point at the home page sections, so it works on every page. */
-export function Nav({ active }: { active?: "frames" | "scenes" | "vscode" }) {
-  // Same type as piixpal's navbar: Bricolage Grotesque for the logo, links and button,
-  // and the Silkscreen pixel font for the tiny badge.
-  const link =
-    "whitespace-nowrap rounded-[10px] px-3 py-2 text-[15px] xl:px-4 font-[550] text-[var(--nav)] transition hover:bg-[var(--panel-2)] hover:text-[var(--text)]";
+export function Nav({ active }: { active?: Page }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_95%,transparent)]">
       <div className={`${WRAP} flex h-[60px] items-center sm:h-[68px] justify-between gap-4`}>
         <Logo size="clamp(20px, 1.1vw + 13px, 25px)" mark={36} markClass="h-[30px] w-[30px] sm:h-9 sm:w-9" />
         <div className="flex items-center gap-1 sm:gap-2">
           <nav className="mr-2 hidden items-center gap-1 lg:flex xl:mr-3">
-            <Link
-              href="/frames"
-              className={`${link} inline-flex items-center gap-1.5 ${active === "frames" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
-            >
-              Frames
-            </Link>
-            <Link
-              href="/scenes"
-              className={`${link} inline-flex items-center gap-1.5 ${active === "scenes" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}
-            >
-              Backgrounds
-              <b className="pix flex items-center gap-1 rounded-[4px] bg-[var(--ac)] px-1.5 py-1 text-[9px] uppercase leading-none tracking-[0.04em] text-[var(--ink)]">
-                live
-              </b>
-            </Link>
-            <Link href="/vscode" className={`${link} ${active === "vscode" ? "bg-[var(--panel-2)] !text-[var(--text)]" : ""}`}>
-              VS Code
-            </Link>
-            <Link href="/studio" className={link}>
-              Studio
-            </Link>
+            <NavLinks active={active} />
           </nav>
           <GithubStarButton />
           <ThemeToggle />
@@ -127,7 +105,7 @@ function Hero() {
           <dl className="hero-stats mt-8 grid grid-cols-2 justify-items-center gap-x-8 gap-y-2.5 text-[13.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
             {[
               { n: FRAMES.length, l: "frames" },
-              { n: SCENES.length, l: "live scenes" },
+              { n: SCENES.length + WALLPAPERS.length, l: "live backgrounds" },
               { n: THEMES.length, l: "themes" },
               { n: 4, l: "export", s: "x" },
             ].map((x, i) => (
@@ -155,7 +133,7 @@ function Hero() {
 /* ---------------------------------------------------------------- section header */
 
 /** Every section opens the same way: eyebrow, title and one line, centred. */
-function SectionHeader({ eyebrow, title, sub }: { eyebrow: string; title: ReactNode; sub?: ReactNode }) {
+function SectionHeader({ eyebrow, title, sub }: { eyebrow: ReactNode; title: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mx-auto max-w-[46rem] text-center">
       <Reveal>
@@ -195,6 +173,7 @@ const ICONS = {
   trophy: ["#######", "#.###.#", ".#####.", "..###..", "...#...", "..###..", ".#####."],
   hash: [".#..#..", "#######", ".#..#..", ".#..#..", "#######", ".#..#..", "......."],
   lock: ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"],
+  page: ["#####..", "#...##.", "#.#.###", "#.....#", "#.###.#", "#.....#", "#######"],
   puzzle: ["..##...", "..##...", "######.", "#######", "#######", "######.", "######."],
 } as const;
 
@@ -209,6 +188,7 @@ const TICKER: { text: string; badge: Badge }[] = [
   { text: "cf, leetcode, atcoder & codechef cards", badge: { icon: ICONS.trophy, color: "#3ee68a" } },
   { text: "one link, same image", badge: { icon: ICONS.hash, color: "#2fd6d0" } },
   { text: "your code never leaves the tab", badge: { icon: ICONS.lock, color: "#b06bff" } },
+  { text: "frame a whole readme at once", badge: { icon: ICONS.page, color: "#ff5c7a" } },
   { text: "right-click it in vs code", badge: { icon: ICONS.puzzle, color: "#5b8dff" } },
 ];
 
@@ -308,7 +288,11 @@ function ScenesSection() {
     <section id="scenes" className="relative scroll-mt-16 overflow-hidden py-16 sm:py-20">
       <div className={WRAP}>
         <SectionHeader
-          eyebrow={`${SCENES.length} scenes · ${WALLPAPERS.length} wallpapers · hover to play`}
+          eyebrow={
+            <>
+              {SCENES.length} scenes · {WALLPAPERS.length} wallpapers<span className="hover-only"> · hover to play</span>
+            </>
+          }
           title={
             <>
               Backgrounds that <span className="verdict-word">move.</span>
@@ -325,6 +309,69 @@ function ScenesSection() {
           See all backgrounds <Arrow />
         </Link>
       </Reveal>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- markdown */
+
+/** A finished README with two code blocks, each in its own design. */
+function FramedReadme() {
+  const img = "block h-auto w-full rounded-[10px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_18px_40px_-20px_rgba(0,0,0,0.9)]";
+  return (
+    <div
+      role="img"
+      aria-label="A README with two code blocks shown as images: one on a flower wallpaper, one in a terminal frame on sand dunes"
+      className="pcard force-dark overflow-hidden rounded-[20px] border border-[var(--line-2)] bg-[#0d1117] text-[#f0f6fc]"
+    >
+      <div className="flex items-center gap-2.5 border-b border-white/10 px-5 py-3 text-[13px] font-semibold text-white/80" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+          <path d="M8 3.6C6.6 2.6 4.6 2.3 1.8 2.4v9.8c2.8-.1 4.8.3 6.2 1.4 1.4-1.1 3.4-1.5 6.2-1.4V2.4C11.4 2.3 9.4 2.6 8 3.6Zm0 0v10" />
+        </svg>
+        README
+      </div>
+      <div className="px-5 pb-6 pt-5 sm:px-7" aria-hidden="true">
+        <p className="border-b border-white/10 pb-2.5 text-[23px] font-bold leading-none">tiny-cache</p>
+        <p className="mb-3 mt-4 text-[14px] text-white/75">Loads a value once, then remembers it.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/readme-code.webp" width={1344} height={600} loading="lazy" alt="" className={img} />
+        <p className="mb-3 mt-5 text-[14px] text-white/75">To install it and run the tests:</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/readme-term.webp" width={1188} height={372} loading="lazy" alt="" className={`${img} max-w-[84%]`} />
+      </div>
+    </div>
+  );
+}
+
+function MarkdownSection() {
+  return (
+    <section id="markdown" className="relative scroll-mt-16 overflow-hidden py-16 sm:py-20">
+      <div className="glow-violet pointer-events-none absolute right-[2%] top-1/2 -z-10 h-[620px] w-[760px] -translate-y-1/2 opacity-60" />
+      <div className={`${WRAP} grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:gap-16`}>
+        <div>
+          <Reveal>
+            <p className="eyebrow">
+              <span className="text-[var(--ac)]">■</span> Markdown
+            </p>
+            <h2 className="display mt-5 text-[36px] sm:text-[52px]">
+              Dress up a
+              <br />
+              <span className="shine-text">whole README.</span>
+            </h2>
+            <p className="mt-5 max-w-[46ch] text-[15px] leading-relaxed text-[var(--muted)]">
+              Drop in the file and every code block comes back framed. Use one look for all of them, or give each its own.
+            </p>
+          </Reveal>
+          <Reveal delay={100} className="mt-8">
+            <Link href="/markdown" className="btn btn-lg btn-edge">
+              Try it with your README <Arrow />
+            </Link>
+          </Reveal>
+        </div>
+        <Reveal delay={150}>
+          <FramedReadme />
+        </Reveal>
+      </div>
     </section>
   );
 }
@@ -382,6 +429,7 @@ export function Footer() {
             { href: "/studio", label: "Studio" },
             { href: "/frames", label: "Frames" },
             { href: "/scenes", label: "Backgrounds" },
+            { href: "/markdown", label: "Markdown" },
             { href: "/vscode", label: "VS Code" },
             { href: "/#features", label: "Features" },
           ].map((l) => (

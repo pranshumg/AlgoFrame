@@ -70,12 +70,10 @@ export function LogoMark({ size = 34, className }: { size?: number; className?: 
 }
 
 export function Logo({
-  sub,
   size = 19,
   mark = 34,
   markClass,
 }: {
-  sub?: string;
   size?: number | string;
   mark?: number;
   markClass?: string;
@@ -91,7 +89,6 @@ export function Logo({
         <span className="display block whitespace-nowrap tracking-[-0.03em]" style={{ fontSize: size, fontWeight: 800 }}>
           A<span className="trim-cap">l</span>go<span className="logo-frame text-[var(--ac)]">Frame</span>
         </span>
-        {sub && <span className="tag mt-1 block text-[var(--faint)]">{sub}</span>}
       </span>
     </Link>
   );

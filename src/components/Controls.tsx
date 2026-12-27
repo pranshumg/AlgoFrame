@@ -30,13 +30,20 @@ import {
 } from "@/lib/store";
 import { Label, Section, Segmented, Select, Toggle } from "./ui";
 
-export default function Controls({ notify }: { notify: (msg: string) => void }) {
+/**
+ * `block` is only given on the /markdown page: the number of the code block being styled, or null for the
+ * whole file. A whole file has no problem card or highlights, as those belong to one piece of code. The
+ * links to the galleries are left out there, because following one would leave the file behind.
+ */
+export default function Controls({ notify, block }: { notify: (msg: string, ok?: boolean) => void; block?: number | null }) {
+  const gallery = block === undefined;
+  const oneCode = block !== null;
   const s = useStore();
   const bg = s.background;
   const chip = (on: boolean) =>
     `flex h-9 items-center justify-center gap-2 rounded-[10px] border-[1.5px] text-xs font-semibold transition ${
       on
-        ? "border-[var(--ac)] bg-[rgba(62,230,138,0.1)] text-[var(--ac)]"
+        ? "border-[var(--ac)] bg-[rgba(62,230,138,0.1)] text-[var(--ac-text)]"
         : "border-[var(--line)] bg-[var(--panel-2)] text-[var(--muted)] hover:text-[var(--text)]"
     }`;
 
@@ -75,7 +82,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         </div>
       </Section>
 
-      <FrameSection />
+      <FrameSection gallery={gallery} />
       </Group>
 
       <Group id="canvas" n={num(2)} title="Canvas">
@@ -97,7 +104,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
                 style={{ background: gradientCss(g) }}
               >
                 {active && (
-                  <span className="absolute inset-0 m-auto grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac)]">
+                  <span className="absolute inset-0 m-auto grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac-text)]">
                     ✓
                   </span>
                 )}
@@ -107,22 +114,26 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         </div>
         <div className="flex items-center gap-2 pt-1">
           <Label>Wallpapers</Label>
-          <a
-            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=wallpapers`}
-            className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]"
-          >
-            All wallpapers →
-          </a>
+          {gallery && (
+            <a
+              href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=wallpapers`}
+              className="-my-1.5 py-1.5 text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac-text)]"
+            >
+              All wallpapers →
+            </a>
+          )}
         </div>
         <PictureTiles kind="wallpaper" list={WALLPAPERS} url={wallpaperDataUrl} ready={readyWallpaper} />
         <div className="flex items-center gap-2 pt-1">
           <Label>Scenes</Label>
-          <a
-            href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=scenes`}
-            className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]"
-          >
-            All scenes →
-          </a>
+          {gallery && (
+            <a
+              href={`/scenes#s=${encodeSettings(pickSettings(s) as Settings)}&show=scenes`}
+              className="-my-1.5 py-1.5 text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac-text)]"
+            >
+              All scenes →
+            </a>
+          )}
         </div>
         <PictureTiles kind="scene" list={SCENES} url={sceneDataUrl} ready={readyScene} />
         <div className="grid grid-cols-2 gap-2">
@@ -164,7 +175,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
               >
                 <span className="grid h-[22px] place-items-center" aria-hidden="true">
                   <span
-                    className={`rounded-[3px] border-[1.8px] border-current ${p.w ? "" : "border-dashed"} ${on ? "text-[var(--ac)]" : ""}`}
+                    className={`rounded-[3px] border-[1.8px] border-current ${p.w ? "" : "border-dashed"} ${on ? "text-[var(--ac-text)]" : ""}`}
                     style={{ width: p.w ? p.w * k : 18, height: p.h ? p.h * k : 15 }}
                   />
                 </span>
@@ -208,7 +219,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
       </Group>
 
       <Group id="extras" n={num(3)} title="Extras">
-      <ProblemSection notify={notify} />
+      {oneCode && <ProblemSection key={block} notify={notify} />}
 
       <Section title="Watermark">
         <input
@@ -221,7 +232,7 @@ export default function Controls({ notify }: { notify: (msg: string) => void }) 
         <WatermarkOptions />
       </Section>
 
-      {!(s.mode === "animate" && s.anim.typing) && <HighlightsSection />}
+      {oneCode && !(s.mode === "animate" && s.anim.typing) && <HighlightsSection />}
       </Group>
 
       <Group id="presets" n={num(4)} title="Presets">
@@ -242,7 +253,7 @@ for (int x : a)
 
 /** Frame picker: real mini renders of the frames in one category, as tiles you click.
  *  The full gallery (/frames) is one link away and carries your settings there and back. */
-function FrameSection() {
+function FrameSection({ gallery }: { gallery: boolean }) {
   const s = useStore();
   const frame = FRAMES.find((f) => f.id === s.frame) ?? FRAMES[0];
   const [cat, setCat] = useState<FrameCategory>(frame.category);
@@ -258,9 +269,11 @@ function FrameSection() {
     <Section
       title="Frame"
       right={
-        <a href={galleryHref} className="text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac)]">
-          All {FRAMES.length} in gallery →
-        </a>
+        gallery && (
+          <a href={galleryHref} className="-my-1.5 py-1.5 text-[12px] font-semibold text-[var(--muted)] transition hover:text-[var(--ac-text)]">
+            All {FRAMES.length} in gallery →
+          </a>
+        )
       }
     >
       <div role="tablist" aria-label="Frame styles" className="flex gap-1 rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--panel-2)] p-1">
@@ -386,7 +399,7 @@ function PictureTiles<T extends string>({
               {sc.label}
             </span>
             {on && (
-              <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac)]">
+              <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--ink)] text-[9px] font-bold text-[var(--ac-text)]">
                 ✓
               </span>
             )}
@@ -488,7 +501,7 @@ function FrameTile({ id, label, on }: { id: FrameId; label: string; on: boolean 
       </span>
       <span
         className={`block truncate bg-[var(--panel-2)] px-2.5 py-1.5 text-[12px] font-semibold ${
-          on ? "text-[var(--ac)]" : "text-[var(--text)]"
+          on ? "text-[var(--ac-text)]" : "text-[var(--text)]"
         }`}
       >
         {label}
@@ -517,6 +530,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
   useEffect(() => setLink(p.url), [p.url]);
 
   const lookup = useRef(0); // only the latest lookup may change the card
+  useEffect(() => () => void lookup.current++, []); // and none once this card is gone
   const look = async (url: string) => {
     if (!parseProblemUrl(url)) {
       setStatus({ kind: "error", msg: "That doesn't look like a Codeforces, LeetCode, AtCoder or CodeChef problem link." });
@@ -545,13 +559,28 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
   };
 
   const color = cardColor(p);
+  const filled = Boolean(link || tags || p.enabled || p.url || p.code || p.name || p.rating || p.difficulty);
+  const clear = () => {
+    lookup.current++; // a lookup still on its way must not fill it again
+    s.set({ problem: EMPTY_PROBLEM });
+    setLink("");
+    setTags("");
+    setStatus({ kind: "idle" });
+  };
 
   return (
     <Section
       title="Problem card"
       right={
-        <div className="w-[86px] text-[12.5px]">
-          <Toggle label="Show" checked={p.enabled} onChange={(enabled) => set({ enabled })} />
+        <div className="flex items-center gap-4">
+          {filled && (
+            <button type="button" onClick={clear} aria-label="Clear the problem card" className="text-[12.5px] text-[var(--muted)] transition hover:text-[var(--text)]">
+              Clear
+            </button>
+          )}
+          <div className="w-[86px] text-[12.5px]">
+            <Toggle label="Show" checked={p.enabled} onChange={(enabled) => set({ enabled })} />
+          </div>
         </div>
       }
     >
@@ -575,7 +604,7 @@ function ProblemSection({ notify }: { notify: (msg: string, ok?: boolean) => voi
           }}
           placeholder="Codeforces, LeetCode, AtCoder or CodeChef link"
           aria-label="Problem link"
-          className="field min-w-0 flex-1 text-[13px]"
+          className="field min-w-0 flex-1 text-ellipsis text-[13px]"
         />
         <button type="submit" className="btn h-[38px] px-3 text-xs" disabled={status.kind === "loading"}>
           {status.kind === "loading" ? "…" : "Look up"}
@@ -726,7 +755,7 @@ function HighlightsSection() {
         <button
           type="button"
           onClick={add}
-          className="h-9 w-full rounded-[10px] border-[1.5px] border-dashed border-[var(--line-2)] text-[12.5px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac)]"
+          className="h-9 w-full rounded-[10px] border-[1.5px] border-dashed border-[var(--line-2)] text-[12.5px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac-text)]"
         >
           + Add highlight
         </button>
@@ -1000,7 +1029,7 @@ function Deck({ animate, children }: { animate: boolean; children: ReactNode }) 
                 onClick={() => document.getElementById(`group-${g.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
                 aria-current={active === g.id}
                 className={`relative z-10 flex h-[60px] w-[56px] flex-col items-center justify-center gap-1 rounded-[16px] transition ${
-                  active === g.id ? "text-[var(--ac)]" : "text-[var(--faint)] hover:text-[var(--text)]"
+                  active === g.id ? "text-[var(--ac-text)]" : "text-[var(--faint)] hover:text-[var(--text)]"
                 }`}
               >
                 {g.icon}
@@ -1125,7 +1154,7 @@ function ThemeSection() {
       <button
         type="button"
         onClick={() => setAll((v) => !v)}
-        className="w-full rounded-[10px] border border-dashed border-[var(--line-2)] py-2 text-[12.5px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac)]"
+        className="w-full rounded-[10px] border border-dashed border-[var(--line-2)] py-2 text-[12.5px] font-semibold text-[var(--muted)] transition hover:border-[var(--ac)] hover:text-[var(--ac-text)]"
       >
         {all ? "Show fewer" : `Show all ${THEMES.length} themes`}
       </button>
@@ -1168,7 +1197,7 @@ function FontPicker() {
             } ${ready ? "" : "opacity-70"}`}
             style={{ fontFamily: fontStack(f.id), fontSizeAdjust: "ex-height 0.53" }}
           >
-            <span className={`block truncate text-[13.5px] ${on ? "text-[var(--ac)]" : "text-[var(--text)]"}`}>{f.id === "system" && apple ? "SF Mono" : f.label}</span>
+            <span className={`block truncate text-[12.5px] sm:text-[13.5px] ${on ? "text-[var(--ac-text)]" : "text-[var(--text)]"}`}>{f.id === "system" && apple ? "SF Mono" : f.label}</span>
             <span className="mt-0.5 block text-[11.5px] text-[var(--muted)]">{"{ } => 0O 1lI"}</span>
           </button>
         );

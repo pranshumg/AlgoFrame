@@ -43,7 +43,7 @@ export function CopyCommand() {
       className="flex w-full max-w-[380px] items-center justify-between gap-3 rounded-[11px] border-[1.5px] border-[var(--line-2)] bg-[var(--panel-2)] px-3.5 py-2.5 text-left font-mono text-[12.5px] text-[var(--text)] transition-colors hover:border-[var(--ac)]"
     >
       <span className="min-w-0 truncate">{COMMAND}</span>
-      <span className={`shrink-0 text-[11.5px] font-bold ${copied ? "text-[var(--ac)]" : "text-[var(--muted)]"}`} aria-live="polite">
+      <span className={`shrink-0 text-[11.5px] font-bold ${copied ? "text-[var(--ac-text)]" : "text-[var(--muted)]"}`} aria-live="polite">
         {copied ? "Copied" : "Copy"}
       </span>
     </button>

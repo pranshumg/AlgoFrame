@@ -165,7 +165,7 @@ export default function FramesRing() {
               )}
               <span className="flex items-center justify-between px-3 py-2">
                 <span className="text-[13px] font-semibold text-[var(--text)]">{frameById(p.frame).label}</span>
-                <span className="pix text-[9px] text-[var(--muted)] transition group-hover:text-[var(--ac)]">use →</span>
+                <span className="pix text-[9px] text-[var(--muted)] transition group-hover:text-[var(--ac-text)]">use →</span>
               </span>
             </span>
           </Link>

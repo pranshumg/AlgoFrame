@@ -49,8 +49,10 @@ function Tile({ item, W, H }: { item: Moving; W: number; H: number }) {
 
   return (
     <div
-      onPointerEnter={start}
-      onPointerLeave={stop}
+      onPointerEnter={(e) => e.pointerType !== "touch" && start()}
+      onPointerLeave={(e) => e.pointerType !== "touch" && stop()}
+      // a finger can't hover, so a tap plays and stops it
+      onClick={(e) => (e.nativeEvent as PointerEvent).pointerType === "touch" && (live ? stop() : start())}
       className="scene-tile group relative shrink-0 overflow-hidden rounded-[18px] border border-[var(--line-2)] bg-[var(--panel-2)]"
       style={{ width: W, height: H }}
     >
@@ -80,7 +82,14 @@ function Tile({ item, W, H }: { item: Moving; W: number; H: number }) {
         <span className="text-[13px] font-semibold text-white">{item.label}</span>
         <span className={`pix flex items-center gap-1.5 text-[9.5px] ${live ? "text-[var(--ac)]" : "text-white/60"}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${live ? "pulse-dot bg-[var(--ac)]" : "bg-white/50"}`} />
-          {live ? "playing" : "hover me"}
+          {live ? (
+            "playing"
+          ) : (
+            <>
+              <span className="hover-only">hover me</span>
+              <span className="touch-only">tap me</span>
+            </>
+          )}
         </span>
       </div>
     </div>

@@ -47,7 +47,7 @@ export const viewport: Viewport = { themeColor: "#0b0a0f" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" data-theme="dark" suppressHydrationWarning>
       <head>
         <script
           // apply the saved light/dark choice before the page is drawn (no flash)

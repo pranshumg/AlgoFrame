@@ -185,14 +185,14 @@ export default function FrameGallery() {
             <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[var(--muted)]">
               {["Works with every theme", "Glass on any frame", "PNG · SVG · MP4 · GIF"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
-                  <span className="grid h-4 w-4 place-items-center rounded-[4px] bg-[rgba(62,230,138,0.15)] text-[10px] text-[var(--ac)]">✓</span>
+                  <span className="grid h-4 w-4 place-items-center rounded-[4px] bg-[rgba(62,230,138,0.15)] text-[10px] text-[var(--ac-text)]">✓</span>
                   {t}
                 </li>
               ))}
             </ul>
 
             {sample === "yours" && (
-              <p className="pix mt-6 inline-flex items-center gap-2 rounded-[8px] border border-[var(--line-2)] bg-[var(--panel)] px-3 py-2 text-[11.5px] uppercase tracking-[0.06em] text-[var(--ac)]">
+              <p className="pix mt-6 inline-flex items-center gap-2 rounded-[8px] border border-[var(--line-2)] bg-[var(--panel)] px-3 py-2 text-[11.5px] uppercase tracking-[0.06em] text-[var(--ac-text)]">
                 <span className="pulse-dot h-2 w-2 rounded-full bg-[var(--ac)]" /> previewing your code from the studio
               </p>
             )}
@@ -216,7 +216,7 @@ export default function FrameGallery() {
               n={count(c.id)}
             />
           ))}
-          <span className="ml-auto hidden shrink-0 text-[13px] text-[var(--faint)] md:block">Hover a frame to watch it type</span>
+          <span className="ml-auto hover-only hidden shrink-0 text-[13px] text-[var(--faint)] md:block">Hover a frame to watch it type</span>
         </div>
       </div>
 

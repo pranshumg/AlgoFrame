@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Controls from "./Controls";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { MobileMenu } from "./landing/MobileMenu";
+import { NavLinks } from "./landing/NavLinks";
 import { Select } from "./ui";
 import { highlight, type Highlighted } from "@/lib/highlight";
 import { ensureFont } from "@/lib/fonts";
 import { GRADIENTS, LANGUAGES, fontStack, langFromFilename } from "@/lib/options";
-import { clearMeasureCache, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
+import { clearMeasureCache, cornerRadius, renderToCanvas, safeScale, usesGlass, renderToSVG, type Layout, type RenderInput } from "@/lib/render";
 import { drawAnimFrame, prepare, segmentAt, type Prepared } from "@/lib/animate";
 import { Cancelled, exportGif, exportMp4, exportWebm, even, supportsMp4, videoScale } from "@/lib/exporters";
 import { WALLPAPERS } from "@/lib/wallpapers";
@@ -111,9 +113,12 @@ export default function Studio() {
   useEffect(() => {
     if (!hydrated) return;
     const t = setTimeout(() => {
-      const url = `${window.location.pathname}${window.location.search}#s=${encodeSettings(settings)}`;
-      window.history.replaceState(null, "", url);
       autoSave();
+      if (window.location.pathname !== "/studio") return; // already on the way to another page
+      const url = `${window.location.pathname}${window.location.search}#s=${encodeSettings(settings)}`;
+      // Keeping Next's own state object makes this a plain address change. With a new one, Next treats
+      // it as a navigation, and a link clicked just before it would do nothing.
+      window.history.replaceState(window.history.state, "", url);
     }, 400);
     return () => clearTimeout(t);
   }, [settings, hydrated, autoSave]);
@@ -181,6 +186,7 @@ export default function Studio() {
             hl,
             s: settings,
             fontStack: fontStack(settings.font),
+            round: true,
             problem: settings.problem.enabled ? settings.problem : undefined,
             ...highlightInputs(settings.highlights, settings.dimOthers, hl.lines.length),
           }
@@ -626,6 +632,9 @@ export default function Studio() {
   const px = animating ? even : Math.round;
   const exportW = frame ? px(frame.W * exportK) : 0;
   const exportH = frame ? px(frame.H * exportK) : 0;
+  // The shadow around the preview follows the corners of the picture. Videos are always sharp.
+  const corner = !animating && input && frame ? (cornerRadius(input) * (displayW ?? 0)) / frame.W : 0;
+  const work = useMemo(() => encodeSettings(settings), [settings]); // goes along to the galleries
   const lineCount = editorValue.split("\n").length;
   const ready = animating ? !!prep : !!hl;
   const stillReady = !!input;
@@ -634,13 +643,16 @@ export default function Studio() {
     <div className="studio-bg min-h-screen bg-[var(--ink)] text-[var(--text)]">
       <h1 className="sr-only">AlgoFrame Studio</h1>
       {/* ---------- top bar ---------- */}
-      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr] border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_96%,transparent)] px-3 sm:px-5">
+      <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--panel)_96%,transparent)] px-3 sm:px-5">
         <span className="aurora-line pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px]" aria-hidden="true" />
-        <div className="flex min-w-0 items-center gap-3">
-          <Logo sub="studio" />
+        <div className="flex min-w-0 items-center gap-4 min-[1440px]:gap-6">
+          <Logo />
+          <nav className="hidden items-center xl:flex min-[1500px]:gap-1" aria-label="Site">
+            <NavLinks active="studio" work={work} tight />
+          </nav>
         </div>
 
-        <div className="hidden md:block">
+        <div className="hidden lg:block">
           <MotionButtons live={live} typing={typed} onLive={toggleLive} onTyping={toggleAnimate} />
         </div>
 
@@ -648,13 +660,6 @@ export default function Studio() {
           <div className="hidden sm:block">
             <ThemeToggle />
           </div>
-          <a
-            href={`/frames#s=${encodeSettings(settings)}`}
-            className="btn hidden h-10 lg:inline-flex"
-            title="Browse every frame design"
-          >
-            <FramesIcon /> Frames
-          </a>
           {canShare ? (
             <button
               type="button"
@@ -693,6 +698,7 @@ export default function Studio() {
               ...(canShare ? [{ label: "Copy link", hint: "opens this exact setup", onClick: copyLink }] : []),
             ]}
           />
+          <MobileMenu active="studio" work={work} until={1280} />
         </div>
       </header>
 
@@ -735,7 +741,7 @@ export default function Studio() {
                 <span>compiling…</span>
               )}
             </div>
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <MotionButtons live={live} typing={typed} onLive={toggleLive} onTyping={toggleAnimate} compact />
             </div>
             <div className="glass-pill hidden items-center gap-1.5 md:flex">
@@ -779,7 +785,7 @@ export default function Studio() {
             <div ref={stageRef} className={`stage-scroll h-full min-h-0 w-full ${scaleNow > fit + 0.005 ? "overflow-auto" : "overflow-visible"}`}>
               <div className="flex min-h-full min-w-full w-max items-center justify-center">
               <div className={ready ? "" : "hidden"}>
-                <div key={lookKey} className="preview-card stage-pop relative">
+                <div key={lookKey} className="preview-card stage-pop relative overflow-hidden" style={{ borderRadius: corner }}>
                   <canvas ref={canvasRef} aria-label="Code image preview" className="preview-canvas block" style={{ width: displayW, height: displayH }} />
                   <span className="stage-scan pointer-events-none absolute inset-0" aria-hidden="true" />
                 </div>
@@ -897,7 +903,7 @@ export default function Studio() {
                   aria-pressed={n === indent}
                   title={`Indent with ${n} spaces`}
                   onClick={() => changeIndent(n)}
-                  className={`h-[22px] min-w-[22px] rounded-md px-1.5 tabular-nums ${
+                  className={`h-7 min-w-7 rounded-md sm:h-[22px] sm:min-w-[22px] px-1.5 tabular-nums ${
                     n === indent ? "bg-[var(--panel-3)] text-[var(--text)]" : "hover:text-[var(--text)]"
                   }`}
                 >
@@ -1476,16 +1482,6 @@ function PlayIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
-    </svg>
-  );
-}
-function FramesIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="8" height="8" rx="2" />
-      <rect x="13" y="3" width="8" height="8" rx="2" />
-      <rect x="3" y="13" width="8" height="8" rx="2" />
-      <rect x="13" y="13" width="8" height="8" rx="2" />
     </svg>
   );
 }

@@ -31,6 +31,10 @@ Select your code, right-click and choose **Open in AlgoFrame**. Get it from the 
 ext install pranshumg.algoframe
 ```
 
+### In your Markdown
+
+Drop a README or blog post into the **[Markdown page](https://algoframe.pranshumg.dev/markdown)**. Style them all with the same settings as the studio, or click one to give it its own design. You get the file back with every code block framed and the original code in a dropdown under each image.
+
 ## Frames
 
 **[27 frames](https://algoframe.pranshumg.dev/frames)**, all drawn with your theme and font.
@@ -131,6 +135,7 @@ Next.js 15, React 19, TypeScript, Tailwind CSS and Zustand. Shiki highlights the
 | `src/lib/animate.ts`, `exporters.ts` | The typing animation, MP4 and GIF |
 | `src/lib/compose.ts`, `pdf.ts` | Carousels |
 | `src/lib/store.ts` | Settings, share links and presets |
+| `src/lib/markdown.ts`, `guess.ts`, `density.ts` | The Markdown page |
 | `src/lib/problem.ts`, `src/app/api/problem/` | Problem cards |
 | `src/components/` | The studio, the galleries and the landing page |
 | `extensions/vscode/` | The VS Code extension |

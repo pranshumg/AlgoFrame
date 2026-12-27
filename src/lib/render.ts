@@ -28,6 +28,8 @@ export type RenderInput = {
   notes?: Note[];
   /** Problem header card shown above the window. */
   problem?: ProblemCard;
+  /** Curve the corners of the picture itself (see cornerRadius). */
+  round?: boolean;
 };
 
 export type LineMark = { kind: "hl"; color: string };
@@ -867,6 +869,14 @@ export function safeScale(W: number, H: number, scale: number) {
   return Math.min(scale, MAX_SIDE / W, MAX_SIDE / H, Math.sqrt(area / (W * H)));
 }
 
+/**
+ * How far the corners of the picture are curved. The post sizes keep theirs sharp: they are made to fill
+ * the screen, where a see-through corner would show up black or white.
+ */
+export function cornerRadius(inp: RenderInput): number {
+  return inp.round && inp.s.size === "auto" && inp.s.background.kind !== "none" ? 16 : 0;
+}
+
 export function renderToCanvas(inp: RenderInput, scale: number, canvas?: HTMLCanvasElement) {
   const L = layout(inp);
   const k = safeScale(L.W, L.H, scale);
@@ -875,7 +885,19 @@ export function renderToCanvas(inp: RenderInput, scale: number, canvas?: HTMLCan
   c.height = Math.round(L.H * k);
   const ctx = c.getContext("2d")!;
   drawFrame(ctx, inp, L, k);
-  return { canvas: c, layout: L, scale: k };
+  const corner = cornerRadius(inp);
+  const r = corner * k;
+  if (r) {
+    // keep only what is inside the curved shape
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.beginPath();
+    ctx.roundRect(0, 0, c.width, c.height, r);
+    ctx.fill();
+    ctx.restore();
+  }
+  return { canvas: c, layout: L, scale: k, corner };
 }
 
 // ---------- SVG ----------
@@ -1030,10 +1052,12 @@ export function renderToSVG(inp: RenderInput): string {
     }
   }
 
+  const corner = cornerRadius(inp);
+  if (corner) defs.push(`<clipPath id="corner"><rect width="${L.W}" height="${L.H}" rx="${corner}"/></clipPath>`);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}">` +
     (defs.length ? `<defs>${defs.join("")}</defs>` : "") +
-    parts.join("") +
+    (corner ? `<g clip-path="url(#corner)">${parts.join("")}</g>` : parts.join("")) +
     `</svg>`
   );
 }

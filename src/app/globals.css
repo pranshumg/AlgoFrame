@@ -20,6 +20,7 @@
 
   /* Verdicts */
   --ac: #3ee68a;
+  --ac-text: #3ee68a; /* small green words: deeper in light mode */
   --ac-2: #2bc472;
   --ac-shadow: #157a43;
   --tle: #ff9a3c;
@@ -1400,7 +1401,7 @@ input[type="range"].range::-moz-range-thumb {
   color-scheme: dark;
   --ink: #0b0a0f; --ink-2: #110f17; --panel: #15121d; --panel-2: #1c1827; --panel-3: #262033;
   --line: #2a2438; --line-2: #3a3250; --text: #f3eff9; --muted: #9a91ab; --faint: #857b99; --nav: #cdc6da;
-  --ac: #3ee68a; --ac-2: #2bc472; --ac-shadow: #157a43;
+  --ac: #3ee68a; --ac-text: #3ee68a; --ac-2: #2bc472; --ac-shadow: #157a43;
   color: var(--text);
 }
 /* Theme switch: a circular reveal (see ThemeToggle). The browser animates two snapshots of the
@@ -1573,7 +1574,18 @@ input[type="range"].range::-moz-range-thumb {
 /* coloured category labels: the pastel colours are too pale on white */
 .cat-pill { color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 [data-theme="light"] .cat-pill { color: color-mix(in srgb, var(--c) 45%, #17131f); }
-[data-theme="light"] { --wa-text: #c2264a; }
+[data-theme="light"] { --wa-text: #c2264a; --ac-text: #0b7a41; }
+[data-theme="light"] .verdict-word { color: #0b0a0f; }
+[data-theme="light"] .reel-kicker { color: color-mix(in srgb, var(--c) 50%, #17131f); }
+[data-theme="light"] .reel-num { -webkit-text-stroke-color: rgba(40,25,80,.38); }
+[data-theme="light"] .reel-ch.on .reel-num { -webkit-text-stroke-color: transparent; }
+[data-theme="light"] .reel-rail { background: rgba(40,25,80,.1); }
+/* hints that only make sense with a mouse, or only with a finger */
+.touch-only { display: none; }
+@media (hover: none) {
+  .hover-only { display: none !important; }
+  .touch-only { display: inline; }
+}
 /* iPhones zoom the page in when you tap a text box with letters under 16px */
 @supports (-webkit-touch-callout: none) {
   .field, .editor-text { font-size: 16px !important; }
