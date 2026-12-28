@@ -29,8 +29,11 @@ export function parseRepoLink(input: string): RepoLink | null {
 
 const encode = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
-/** The address of the Markdown page with this repo open. */
-export const repoPath = (slug: string | null) => (slug ? `/markdown?repo=${encode(slug)}` : "/markdown");
+/** Stands in for the slug of a file that VS Code sent. No repo is called this: they all have a "/". */
+export const VSCODE = "vscode";
+
+/** The address of the Markdown page with this repo, or the file from VS Code, open. */
+export const repoPath = (slug: string | null) => (!slug ? "/markdown" : slug === VSCODE ? `/markdown?from=${VSCODE}` : `/markdown?repo=${encode(slug)}`);
 
 async function get(url: string): Promise<Response | null> {
   let r: Response;

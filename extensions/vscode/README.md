@@ -10,6 +10,8 @@ Turn the code you're looking at into a stylish image or video, without copying a
 2. Right-click and choose **Open in AlgoFrame**.
 3. Your browser opens the [AlgoFrame](https://algoframe.pranshumg.dev) studio with your code, file name and language ready.
 
+**Markdown files** open on the [Markdown page](https://algoframe.pranshumg.dev/markdown), with every code block framed. Select part of the file to frame only the blocks in it, or just some code to open that in the studio.
+
 It's also in the Command Palette (**Ctrl / Cmd + Shift + P**) as **Open in AlgoFrame**.
 
 ## What you can do there
@@ -25,7 +27,7 @@ No account and no upload. The code travels in the part of the link after the `#`
 
 ## Good to know
 
-One image holds up to 20,000 characters. For a longer file, select the part you want to show.
+One image holds up to 20,000 characters, and a Markdown file can have up to 300,000. For a longer file, select the part you want to show.
 
 ## Links
 

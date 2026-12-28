@@ -1,9 +1,12 @@
 // Builds the AlgoFrame link. The code sits after the "#", which browsers never send to a server.
 const LZString = require("./lz-string.min.js");
 
-const STUDIO = "https://algoframe.pranshumg.dev/studio";
+const SITE = "https://algoframe.pranshumg.dev";
+const STUDIO = `${SITE}/studio`;
 /** The studio keeps at most this many characters. */
 const MAX_CODE = 20000;
+/** A whole Markdown file can be longer, but it still has to fit in a link. */
+const MAX_MARKDOWN = 300000;
 
 /** VS Code language id -> [AlgoFrame language, file extension] */
 const LANGUAGES = {
@@ -62,4 +65,62 @@ function studioLink({ code, languageId, filename }) {
   return `${STUDIO}#s=${LZString.compressToEncodedURIComponent(JSON.stringify(settings))}`;
 }
 
-module.exports = { MAX_CODE, STUDIO, tidy, fileNameFor, studioLink };
+const isMarkdown = (document) => ["markdown", "mdx"].includes(document.languageId) || /\.(md|markdown|mdx)$/i.test(document.fileName);
+
+/** The code blocks of a Markdown file, as the lines of their two fences. */
+function findFences(lines) {
+  const blocks = [];
+  let open = null;
+  lines.forEach((line, i) => {
+    const m = /^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!m) return;
+    const [, fence, after] = m;
+    if (!open) {
+      if (fence[0] === "~" || !after.includes("`")) open = { from: i, fence };
+    } else if (fence[0] === open.fence[0] && fence.length >= open.fence.length && !after.trim()) {
+      blocks.push({ from: open.from, to: i });
+      open = null;
+    }
+  });
+  if (open) blocks.push({ from: open.from, to: lines.length - 1 }); // the last fence is missing
+  return blocks;
+}
+
+/**
+ * What to send to the Markdown page for these selections: whole lines, without blocks that are only half
+ * selected. Null if there's no full code block in them, so it's just code or text for the studio.
+ */
+function markdownPart(text, selections) {
+  const lines = text.split(/\r\n|\r|\n/);
+  const blocks = findFences(lines);
+  let full = 0;
+  const parts = [];
+  for (const { start, end } of selections) {
+    let first = start.line;
+    let last = end.character === 0 && end.line > first ? end.line - 1 : end.line;
+    // a fence with only some of its characters selected doesn't count
+    if (blocks.some((b) => b.from === first) && lines[first].slice(0, start.character).trim()) first++;
+    if (last === end.line && blocks.some((b) => b.to === last) && lines[last].slice(end.character).trim()) last--;
+    let inside = false;
+    for (const b of blocks) {
+      if (first <= b.from && last >= b.to) full++;
+      else if (first > b.from && last < b.to) inside = true;
+      else if (first > b.from && first <= b.to) first = b.to + 1;
+      else if (last >= b.from && last < b.to) last = b.from - 1;
+    }
+    if (!inside && first <= last) parts.push(lines.slice(first, last + 1));
+  }
+  if (!full) return null;
+  const all = parts.flat();
+  const part = all.join("\n");
+  // from inside a list: without the indentation it had there
+  return all.every((l) => !l.trim() || /^[ \t]/.test(l)) ? tidy(part, 4) : part;
+}
+
+/** Opens Markdown on the Markdown page, with every code block framed. */
+function markdownLink(document, text = document.getText()) {
+  const name = document.isUntitled ? "README.md" : fileNameFor(document);
+  return `${SITE}/markdown#m=${LZString.compressToEncodedURIComponent(JSON.stringify({ name, text }))}`;
+}
+
+module.exports = { MAX_CODE, MAX_MARKDOWN, STUDIO, tidy, fileNameFor, studioLink, isMarkdown, markdownPart, markdownLink };

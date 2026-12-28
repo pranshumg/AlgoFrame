@@ -8,6 +8,7 @@ import { CopyCommand, EditorDrawing } from "./VscodeSection";
 
 const DETAILS = [
   { t: "A selection or the whole file", d: "Select nothing and it takes the full file, up to 20,000 characters." },
+  { t: "Markdown files too", d: "Open a README and every code block in it gets framed, all at once." },
   { t: "Tidied up", d: "Extra indentation is removed, and tabs become spaces." },
   { t: "Name and language filled in", d: `Your file name comes along, with the right colours for ${LANGUAGES.length} languages.` },
   { t: "Never uploaded", d: "Your code goes from your editor to your browser, not to a server." },

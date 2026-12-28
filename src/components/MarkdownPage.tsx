@@ -5,10 +5,11 @@
 
 import { forwardRef, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 import { zipSync } from "fflate";
+import { decompressFromEncodedURIComponent } from "lz-string";
 import { withDensity } from "@/lib/density";
 import { highlightInputs } from "@/lib/annotate";
 import { ensureFont } from "@/lib/fonts";
-import { fetchMarkdown, parseRepoLink, repoPath, type RepoLink } from "@/lib/github";
+import { VSCODE, fetchMarkdown, parseRepoLink, repoPath, type RepoLink } from "@/lib/github";
 import { highlight } from "@/lib/highlight";
 import { SUMMARY, altText, findBlocks, splitLines, writeMarkdown, type CodeBlock } from "@/lib/markdown";
 import { fontStack, langFromFilename } from "@/lib/options";
@@ -104,7 +105,7 @@ function follow(old: CodeBlock[], now: CodeBlock[]): (number | null)[] {
 /** What was open here last time, kept in this browser. */
 type Saved = { text: string; name: string; file: boolean; mode: Output; style: Partial<Design>; marks: Mark[]; repo?: string };
 const SAVE_KEY = "algoframe.markdown.v1";
-/** A README opened from GitHub has its own place, so following a link never replaces your own text. */
+/** A file that came from GitHub or VS Code has its own place, so opening one never replaces your own text. */
 const REPO_KEY = "algoframe.markdown.repo.v1";
 
 function load(key = SAVE_KEY): Partial<Saved> {
@@ -113,6 +114,22 @@ function load(key = SAVE_KEY): Partial<Saved> {
     return v && typeof v === "object" ? v : {};
   } catch {
     return {}; // nothing saved, or storage is blocked
+  }
+}
+
+/** The file VS Code sent along after the "#", or null. */
+function sentFile(): { name: string; text: string } | null {
+  try {
+    // VS Code in the browser escapes the "=" and a few letters of the link
+    const packed = /^#m=(.+)$/.exec(decodeURIComponent(location.hash))?.[1];
+    if (!packed) return null;
+    const v = JSON.parse(decompressFromEncodedURIComponent(packed) ?? "null");
+    if (typeof v?.text !== "string" || !v.text || v.text.length > MAX_FILE) return null;
+    // the name ends up in the zip, so no folders in it
+    const name = typeof v.name === "string" ? v.name.split(/[\\/]/).pop().slice(0, 80) : "";
+    return { text: v.text, name: /[^.\s]/.test(name) ? name : "README.md" };
+  } catch {
+    return null; // a link that was cut off
   }
 }
 
@@ -265,7 +282,7 @@ export default function MarkdownPage() {
   const { text, blocks, marks, at } = doc;
   const [name, setName] = useState("README.md");
   const [isFile, setIsFile] = useState(false); // opened from a file: shown as it is, not edited here
-  const [repo, setRepo] = useState<string | null>(null); // the link it came from, when it's from GitHub
+  const [repo, setRepo] = useState<string | null>(null); // the link it came from when it's from GitHub, or VSCODE
   const [github, setGithub] = useState({ link: "", busy: false, error: "" });
   const [tab, setTab] = useState<"text" | "images">("images");
   const [mode, setMode] = useState<Output>("code");
@@ -362,7 +379,28 @@ export default function MarkdownPage() {
     const asked = new URLSearchParams(location.search).get("repo");
     const link = parseRepoLink(asked ?? "");
     const last = load(REPO_KEY);
-    restore(link && last.repo === link.slug ? last : load());
+    const sent = sentFile();
+    const from = sent || new URLSearchParams(location.search).get("from") === VSCODE ? VSCODE : link?.slug;
+    const was = from && last.repo === from && (!sent || last.name === sent.name) ? last : load();
+    restore(was);
+    if (sent) {
+      // the same file again, maybe changed: its designs stay
+      edit(sent.text, last.repo !== VSCODE || last.name !== sent.name);
+      setName(sent.name);
+      setIsFile(true);
+      setRepo(VSCODE);
+      setTab("images");
+      const { base: style, marks } = live.current;
+      try {
+        localStorage.setItem(REPO_KEY, JSON.stringify({ ...sent, file: true, mode: was.mode ?? "code", style, marks, repo: VSCODE } satisfies Saved));
+      } catch {
+        // storage is full or blocked: it still opens, a refresh just won't bring it back
+      }
+      window.history.replaceState(window.history.state, "", repoPath(VSCODE));
+      requestAnimationFrame(goToTool);
+    } else if (/^#m(=|%3D)/i.test(location.hash)) {
+      setNote({ msg: "That file didn't arrive whole. Open it here instead.", ok: false });
+    }
     if (link) {
       setGithub({ link: `github.com/${link.slug}`, busy: false, error: "" });
       openRepo(link);
@@ -569,7 +607,7 @@ export default function MarkdownPage() {
       const url = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${repo ? repo.split("/")[1] : name.replace(/\.[^.]+$/, "")}-framed.zip`;
+      a.download = `${repo && repo !== VSCODE ? repo.split("/")[1] : name.replace(/\.[^.]+$/, "")}-framed.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       notify(`Saved ${a.download}`);
@@ -609,7 +647,8 @@ export default function MarkdownPage() {
   const tool = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const goToTool = () => tool.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const label = repo ? repo.split("/").slice(0, 2).join("/") : name;
+  const fromGithub = repo && repo !== VSCODE;
+  const label = fromGithub ? repo.split("/").slice(0, 2).join("/") : name;
   const isExample = !isFile && (text === EXAMPLE || !text);
 
   return (
@@ -671,7 +710,7 @@ export default function MarkdownPage() {
             <div className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 pt-3 sm:px-4 sm:pt-4">
               <div className="flex min-w-0 flex-1">
                 <div className="glass-pill flex h-10 min-w-0 items-center !px-4 font-mono text-[12.5px] font-semibold">
-                  <span className="truncate !p-0" title={repo ?? name}>
+                  <span className="truncate !p-0" title={fromGithub ? repo : name}>
                     {label}
                   </span>
                 </div>

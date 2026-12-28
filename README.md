@@ -25,7 +25,7 @@ It's free, with no account and no watermark unless you add your own.
 
 ### From VS Code
 
-Select your code, right-click and choose **Open in AlgoFrame**. Get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe), or press **Ctrl / Cmd + P** in VS Code and paste:
+Select your code, right-click and choose **Open in AlgoFrame**. A Markdown file opens with every code block framed. Get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=pranshumg.algoframe), or press **Ctrl / Cmd + P** in VS Code and paste:
 
 <img src="docs/readme/code-vscode.png" alt="ext install pranshumg.algoframe" width="484" />
 
