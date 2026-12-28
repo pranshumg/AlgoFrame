@@ -40,7 +40,7 @@ ext install pranshumg.algoframe
 
 ## Frame a whole README
 
-Drop a README or blog post into the **[Markdown page](https://algoframe.pranshumg.dev/markdown)** and get it back with every code block framed.
+Drop a README or blog post into the **[Markdown page](https://algoframe.pranshumg.dev/markdown)** and get it back with every code block framed. Or paste a GitHub link and the README opens by itself: [try it with mitt](https://algoframe.pranshumg.dev/markdown?repo=developit/mitt).
 
 <img src="docs/readme/markdown.jpg" alt="The same README before and after: plain code blocks on the left, framed images on the right" width="100%">
 

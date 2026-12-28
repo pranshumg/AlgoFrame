@@ -8,8 +8,9 @@ import { zipSync } from "fflate";
 import { withDensity } from "@/lib/density";
 import { highlightInputs } from "@/lib/annotate";
 import { ensureFont } from "@/lib/fonts";
+import { fetchMarkdown, parseRepoLink, repoPath, type RepoLink } from "@/lib/github";
 import { highlight } from "@/lib/highlight";
-import { altText, findBlocks, splitLines, writeMarkdown, type CodeBlock } from "@/lib/markdown";
+import { SUMMARY, altText, findBlocks, splitLines, writeMarkdown, type CodeBlock } from "@/lib/markdown";
 import { fontStack, langFromFilename } from "@/lib/options";
 import { EMPTY_PROBLEM } from "@/lib/problem";
 import { clearMeasureCache, renderToCanvas } from "@/lib/render";
@@ -101,12 +102,14 @@ function follow(old: CodeBlock[], now: CodeBlock[]): (number | null)[] {
 }
 
 /** What was open here last time, kept in this browser. */
-type Saved = { text: string; name: string; file: boolean; mode: Output; style: Partial<Design>; marks: Mark[] };
+type Saved = { text: string; name: string; file: boolean; mode: Output; style: Partial<Design>; marks: Mark[]; repo?: string };
 const SAVE_KEY = "algoframe.markdown.v1";
+/** A README opened from GitHub has its own place, so following a link never replaces your own text. */
+const REPO_KEY = "algoframe.markdown.repo.v1";
 
-function load(): Partial<Saved> {
+function load(key = SAVE_KEY): Partial<Saved> {
   try {
-    const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+    const v = JSON.parse(localStorage.getItem(key) ?? "null");
     return v && typeof v === "object" ? v : {};
   } catch {
     return {}; // nothing saved, or storage is blocked
@@ -262,6 +265,8 @@ export default function MarkdownPage() {
   const { text, blocks, marks, at } = doc;
   const [name, setName] = useState("README.md");
   const [isFile, setIsFile] = useState(false); // opened from a file: shown as it is, not edited here
+  const [repo, setRepo] = useState<string | null>(null); // the link it came from, when it's from GitHub
+  const [github, setGithub] = useState({ link: "", busy: false, error: "" });
   const [tab, setTab] = useState<"text" | "images">("images");
   const [mode, setMode] = useState<Output>("code");
   const [shots, setShots] = useState<(Shot | undefined)[]>([]);
@@ -330,14 +335,13 @@ export default function MarkdownPage() {
     fillPanel();
   };
 
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const was = load();
+  const restore = (was: Partial<Saved>) => {
     change({ base: { ...START, ...pick(sanitize(was.style)), highlights: [], problem: EMPTY_PROBLEM } });
     if (typeof was.text === "string") {
       edit(was.text, true);
       if (typeof was.name === "string" && was.name) setName(was.name);
       setIsFile(was.file === true);
+      setRepo(typeof was.repo === "string" ? was.repo : null);
       if (Array.isArray(was.marks))
         change({
           marks: live.current.blocks.map((_, i) => {
@@ -347,9 +351,24 @@ export default function MarkdownPage() {
             return { skip: m.skip === true, own: pick(sanitize(m.own)), ...(out && { out }) };
           }),
         });
-      if (!live.current.blocks.length) setTab("text");
+      setTab(live.current.blocks.length ? "images" : "text");
     }
-    if (was.mode === "image") setMode("image");
+    setMode(was.mode === "image" ? "image" : "code");
+    fillPanel();
+  };
+
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("repo");
+    const link = parseRepoLink(asked ?? "");
+    const last = load(REPO_KEY);
+    restore(link && last.repo === link.slug ? last : load());
+    if (link) {
+      setGithub({ link: `github.com/${link.slug}`, busy: false, error: "" });
+      openRepo(link);
+    } else if (asked) {
+      setGithub({ link: asked, busy: false, error: "That isn't a link to a GitHub repo." });
+    }
     fillPanel();
     const stop = useStore.subscribe((s) => {
       if (!filling.current) panelChanged(pick(s) as Design);
@@ -357,6 +376,7 @@ export default function MarkdownPage() {
     setReady(true);
     return () => {
       stop();
+      request.current++;
       useStore.setState(DEFAULTS); // the studio loads its own work when it opens
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -375,21 +395,24 @@ export default function MarkdownPage() {
     [doc, blocks, marks, mode],
   );
 
+  const repoRef = useRef(repo);
+  repoRef.current = repo;
+
   // Auto-save, a moment after the last change and again when the page closes.
   const save = useRef(() => {});
   useEffect(() => {
     if (!ready) return;
     save.current = () => {
-      const now: Saved = { text, name, file: isFile, mode, style: doc.base, marks };
+      const now: Saved = { text, name, file: isFile, mode, style: doc.base, marks, ...(repo && { repo }) };
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(now));
+        localStorage.setItem(repo ? REPO_KEY : SAVE_KEY, JSON.stringify(now));
       } catch {
         // storage is full or blocked: the page works the same, it just won't remember
       }
     };
     const t = setTimeout(() => save.current(), 400);
     return () => clearTimeout(t);
-  }, [ready, text, name, isFile, mode, doc.base, marks]);
+  }, [ready, text, name, isFile, repo, mode, doc.base, marks]);
   useEffect(() => {
     const now = () => save.current();
     window.addEventListener("pagehide", now);
@@ -463,6 +486,50 @@ export default function MarkdownPage() {
 
   const notify = (msg: string, ok = true) => setNote({ msg, ok });
 
+  const request = useRef(0); // only the newest link counts
+  /** Leaves GitHub's copy, for the address bar too. */
+  const leaveRepo = () => {
+    request.current++;
+    setGithub({ link: "", busy: false, error: "" });
+    if (location.search) window.history.replaceState(window.history.state, "", repoPath(null));
+    setRepo(null);
+  };
+  /** Back to what was here before the link. */
+  const closeRepo = () => {
+    leaveRepo();
+    setNote(null);
+    setName("README.md");
+    setIsFile(false);
+    restore({ text: EXAMPLE, ...load() });
+  };
+  const openRepo = async (link: RepoLink | null) => {
+    const id = ++request.current;
+    const fail = (error: string) => setGithub((g) => ({ ...g, busy: false, error }));
+    if (!link) return fail("That isn't a link to a GitHub repo.");
+    const file = link.file?.split("/").pop();
+    if (file && !/\.(md|markdown|mdx|txt)$/i.test(file))
+      return fail(langFromFilename(file) ? "That's a code file. Paste its code in the Studio instead." : "That isn't a Markdown file.");
+    setGithub((g) => ({ ...g, busy: true, error: "" }));
+    try {
+      const got = await fetchMarkdown(link);
+      if (id !== request.current) return;
+      if (got.text.length > MAX_FILE) return fail("That file is over 1 MB.");
+      const again = repoRef.current === link.slug; // the same one, maybe updated: its designs stay
+      if (!again) save.current(); // your own text goes to its own place first
+      edit(got.text, !again);
+      setName(got.name);
+      setIsFile(true);
+      setRepo(link.slug);
+      setTab("images");
+      setNote(null);
+      setGithub((g) => ({ ...g, busy: false, error: "" }));
+      window.history.replaceState(window.history.state, "", repoPath(link.slug));
+      goToTool();
+    } catch (e) {
+      if (id === request.current) fail(e instanceof Error ? e.message : "Couldn't open that.");
+    }
+  };
+
   const open = async (file: File | undefined) => {
     if (!file) return;
     // the message shows under the pictures, so go there for a file that can't open too
@@ -471,7 +538,9 @@ export default function MarkdownPage() {
     if (!/\.(md|markdown|mdx|txt)$/i.test(file.name))
       return notify(langFromFilename(file.name) ? "That's a code file. Paste its code in the Studio instead." : "That isn't a Markdown file.", false);
     if (file.size > MAX_FILE) return notify("That file is over 1 MB.", false);
-    edit(await file.text(), true);
+    const next = await file.text();
+    leaveRepo();
+    edit(next, true);
     setName(file.name);
     setIsFile(true);
     setNote(null);
@@ -500,7 +569,7 @@ export default function MarkdownPage() {
       const url = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${name.replace(/\.[^.]+$/, "")}-framed.zip`;
+      a.download = `${repo ? repo.split("/")[1] : name.replace(/\.[^.]+$/, "")}-framed.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       notify(`Saved ${a.download}`);
@@ -540,14 +609,28 @@ export default function MarkdownPage() {
   const tool = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const goToTool = () => tool.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const label = repo ? repo.split("/").slice(0, 2).join("/") : name;
   const isExample = !isFile && (text === EXAMPLE || !text);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip">
+    <div
+      className="relative min-h-screen overflow-x-clip"
+      onClickCapture={(e) => {
+        // a link to this page, clicked while a repo is open: the address loses the repo, so the page does too
+        const here = (e.target as Element).closest?.('a[href="/markdown"]');
+        if (here && repo && !e.ctrlKey && !e.metaKey && !e.shiftKey) closeRepo();
+      }}
+    >
       <Nav active="markdown" />
       <main>
         <MarkdownHero
-          own={ready && !isExample ? name : null}
+          own={ready && !isExample ? label : null}
+          github={github}
+          onLink={(link) => setGithub((g) => ({ ...g, link, error: "" }))}
+          onRepo={(link) => {
+            if (link.trim()) openRepo(parseRepoLink(link));
+            else setGithub((g) => ({ ...g, error: "Paste a GitHub repo link first." }));
+          }}
           onOpen={() => picker.current?.click()}
           onStart={() => {
             goToTool();
@@ -588,8 +671,8 @@ export default function MarkdownPage() {
             <div className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3 pt-3 sm:px-4 sm:pt-4">
               <div className="flex min-w-0 flex-1">
                 <div className="glass-pill flex h-10 min-w-0 items-center !px-4 font-mono text-[12.5px] font-semibold">
-                  <span className="truncate !p-0" title={name}>
-                    {name}
+                  <span className="truncate !p-0" title={repo ?? name}>
+                    {label}
                   </span>
                 </div>
               </div>
@@ -612,10 +695,13 @@ export default function MarkdownPage() {
                     title={isFile ? "Remove file" : "Clear the text"}
                     className={`${STAGE_BTN} text-[rgba(243,239,249,0.72)] hover:border-[rgba(255,92,122,0.45)] hover:bg-[rgba(255,92,122,0.12)] hover:text-[#ff8fa3]`}
                     onClick={() => {
+                      const own = repo ? load() : {};
+                      if (own.text && own.text !== EXAMPLE) return closeRepo();
+                      leaveRepo();
+                      setNote(null);
                       edit("", true);
                       setName("README.md");
                       setIsFile(false);
-                      setNote(null);
                       setTab("text");
                     }}
                   >
@@ -691,7 +777,9 @@ export default function MarkdownPage() {
                 <div className="stage-scroll relative min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-2 sm:px-8 lg:px-10" tabIndex={0} role="region" aria-label="Images">
                   {!blocks.length && (
                     <p className="grid h-full place-items-center text-center text-[14.5px] text-[var(--muted)]">
-                      No code blocks here. They start and end with a line of three backticks (```).
+                      {text.includes(`<summary>${SUMMARY}</summary>`)
+                        ? "Every code block here already has its image."
+                        : "No code blocks here. They start and end with a line of three backticks (```)."}
                     </p>
                   )}
                   <ul className="space-y-10">

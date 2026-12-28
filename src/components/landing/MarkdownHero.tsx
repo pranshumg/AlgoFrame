@@ -48,7 +48,16 @@ function BeforeAfter() {
   );
 }
 
-export default function MarkdownHero({ own, onOpen, onStart }: { own: string | null; onOpen: () => void; onStart: () => void }) {
+type Props = {
+  own: string | null;
+  github: { link: string; busy: boolean; error: string };
+  onOpen: () => void;
+  onStart: () => void;
+  onLink: (link: string) => void;
+  onRepo: (link: string) => void;
+};
+
+export default function MarkdownHero({ own, github, onOpen, onStart, onLink, onRepo }: Props) {
   return (
     <section className="relative isolate overflow-hidden">
       <div className="glow-violet pointer-events-none absolute right-[4%] top-[-25%] -z-10 h-[520px] w-[520px] opacity-60" />
@@ -72,6 +81,39 @@ export default function MarkdownHero({ own, onOpen, onStart }: { own: string | n
               <span className="truncate">{own ? `Back to ${own}` : "Paste Markdown"}</span>
             </button>
           </div>
+          <form
+            className="mt-4 flex max-w-[460px] gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRepo(github.link);
+              if (!github.link.trim()) e.currentTarget.querySelector("input")?.focus();
+            }}
+          >
+            <input
+              value={github.link}
+              onChange={(e) => onLink(e.target.value)}
+              onPaste={(e) => {
+                const v = e.clipboardData.getData("text").trim();
+                if (!/^(https?:\/\/)?(www\.)?(raw\.githubusercontent|github)\.com\//i.test(v)) return;
+                e.preventDefault();
+                onLink(v);
+                onRepo(v);
+              }}
+              placeholder="Or paste a GitHub repo link"
+              aria-label="GitHub repo link"
+              aria-invalid={!!github.error}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="field h-[46px] min-w-0 flex-1 text-ellipsis px-4 text-[14.5px]"
+            />
+            <button type="submit" className="btn h-[46px] w-[92px] justify-center" disabled={github.busy}>
+              {github.busy ? "Loading…" : "Load"}
+            </button>
+          </form>
+          <p role="status" className={github.error ? "mt-2.5 text-[13.5px] text-[var(--wa-text,var(--wa))]" : "sr-only"}>
+            {github.error || (github.busy ? "Loading from GitHub" : "")}
+          </p>
           <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[var(--muted)]">
             {["All the studio's settings", "A design for each block", "Never uploaded"].map((t) => (
               <li key={t} className="flex items-center gap-2">
